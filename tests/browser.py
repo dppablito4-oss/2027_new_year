@@ -126,6 +126,17 @@ class BrowserTests(unittest.TestCase):
         self.assertNotIn("Privado", self.created[1]["wishes"])
         self.assertNotEqual(self.created[0]["slug"], self.created[1]["slug"])
 
+    def test_hidden_dock(self):
+        self.visit("#/abierta")
+        expect(self.page.locator("#story-landing")).to_be_visible()
+        expect(self.page.locator("#btn-rehearse")).to_be_hidden()
+        self.page.touchscreen.tap(195, 816)
+        expect(self.page.locator("#story-landing")).to_be_visible()
+        self.page.keyboard.press("n")
+        expect(self.page.locator("#btn-rehearse")).to_be_visible()
+        self.page.keyboard.press("h")
+        expect(self.page.locator("#btn-rehearse")).to_be_hidden()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

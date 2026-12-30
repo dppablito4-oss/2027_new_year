@@ -108,6 +108,7 @@ body.story-mode .story-backdrop { opacity: 1; }
 /* Visibility toggles */
 body.neon-view .countdown-pill,
 body.story-mode .countdown-pill {
+  visibility: hidden;
   opacity: 0;
   pointer-events: none;
   transform: scale(0.92);
@@ -117,6 +118,7 @@ body:not(.neon-view) .neon-hero,
 body.rehearsing .neon-hero,
 body.envelope-open .neon-hero,
 body.story-mode .neon-hero {
+  visibility: hidden;
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%, -48%) scale(0.96);
@@ -124,6 +126,7 @@ body.story-mode .neon-hero {
 
 body.envelope-open .hud-dock-wrap,
 body.story-mode .hud-dock-wrap {
+  visibility: hidden;
   opacity: 0;
   pointer-events: none;
   transform: translateY(16px);
@@ -135,11 +138,12 @@ body.zen-mode .code-panel,
 body.zen-mode .wish-popover,
 body.zen-mode .dedication-pre-cta,
 body.zen-mode .wish-answers {
+  visibility: hidden;
   opacity: 0;
   pointer-events: none;
 }
-body.zen-mode .zen-exit-pill { opacity: 0; pointer-events: none; }
-body.zen-mode.zen-peek .zen-exit-pill { opacity: 1; pointer-events: auto; }
+body.zen-mode .zen-exit-pill { visibility: hidden; opacity: 0; pointer-events: none; }
+body.zen-mode.zen-peek .zen-exit-pill { visibility: visible; opacity: 1; pointer-events: auto; }
 
 /* ==========================================================================
    Giant Neon Countdown Hero (Home & Locked Pre-2027)
