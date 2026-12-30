@@ -1,2 +1,39 @@
-# 2027_new_year
-2027zzz
+# Nocturne 2027
+
+Cuenta regresiva de Año Nuevo, fuegos artificiales en Canvas y dedicatorias con apertura inmediata o a medianoche en Lima (1 de enero de 2027, 05:00 UTC).
+
+[Ver el sitio](https://2027newyear.sypablitodp.site/)
+
+## Ejecutar en local
+
+Desde la raíz, usa `python3 -m http.server 3000 --bind 127.0.0.1` y abre `http://127.0.0.1:3000/`. Los módulos ES necesitan HTTP. El sitio usa el proyecto configurado en `js/supabaseClient.js`, así que guardar cartas o enviar corazones desde esta vista escribe en la base configurada.
+
+## Probar sin escribir en Supabase
+
+Con Python 3 y Playwright instalados, ejecuta lo siguiente.
+
+```sh
+python3 -m playwright install chromium
+python3 tests/browser.py
+```
+
+Si tienes Chromium del sistema, usa `CHROMIUM=/usr/bin/chromium python3 tests/browser.py`. La prueba intercepta las solicitudes de red, sirve los archivos locales y simula las respuestas del servidor y el reloj. Cubre apertura, reintento, ensayo, previsualización, navegación, foco, movimiento reducido, cartas consecutivas, animación de texto largo y corazones con respuesta tardía.
+
+## Publicación y datos
+
+GitHub Pages publica los archivos estáticos de `main` mediante `.github/workflows/deploy-pages.yml`. El SQL se mantiene en `supabase/migrations/`. Estas migraciones actualizan la tabla existente `public.ny2027_dedications` del proyecto original.
+
+1. Aplica `ny2027_dedication_api` para habilitar las funciones de lectura, creación y corazones.
+2. Publica el cliente que usa las funciones y confirma el despliegue en GitHub Actions.
+3. Aplica `ny2027_restrict_table` para retirar los permisos directos de lectura y escritura. Las pestañas con el cliente anterior necesitan recargar la página.
+
+Para comprobar las funciones y los permisos, ejecuta el archivo completo `tests/dedications.sql` en el SQL Editor. Crea una carta temporal y revierte la transacción al terminar.
+
+El SQL Editor de Supabase permite ejecutar los archivos en ese orden en otra copia del esquema original. Comprueba primero el historial de migraciones. Mantén `ny2027_private` fuera de los esquemas expuestos. El navegador solo necesita la clave publicable.
+
+## Privacidad y límites
+
+- Cada enlace `#/<slug>` da acceso a quien lo recibe. Antes de la fecha, el servidor publica los nombres, saludo previo, tema, horizonte y datos del reloj. Una vez abierta la carta, el enlace permite leer el contenido y los deseos. Comparte el enlace solo con sus destinatarios.
+- La vista previa del autor usa la última creación en memoria en la misma pestaña. Recargar la página vuelve a consultar la fecha de apertura del servidor. El ensayo de 10 segundos está disponible en Inicio.
+- La API limita la creación a 30 cartas por cada 10 minutos y los corazones a 5 por minuto y carta, por cuenta o dirección de red. Las redes compartidas pueden compartir cuota. El contador utiliza una huella del origen y elimina las cuotas vencidas en la siguiente escritura. Depende de las cabeceras del proxy de Supabase.
+- Las linternas se guardan en el navegador. Las cartas persisten en Supabase. Para retirar una carta, el administrador debe confirmar la solicitud del autor y localizar el registro por su enlace en el editor de tablas.
