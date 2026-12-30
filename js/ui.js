@@ -540,6 +540,7 @@ export class UIController {
   }
 
   async handleCreateDedication() {
+    if (this.el.btnSaveDedication.disabled) return;
     const recipient = this.el.inputTo.value.trim();
     const sender = this.el.inputFrom.value.trim();
     const letter = this.el.inputLetter.value.trim();
@@ -562,6 +563,7 @@ export class UIController {
     }
 
     const finalSlug = this.updateSlugPreview();
+    const draftHash = this.currentHash;
     this.el.btnSaveDedication.disabled = true;
     this.el.btnSaveDedication.textContent = 'Guardando...';
 
@@ -582,6 +584,7 @@ export class UIController {
         open_now: this.unlockNowChoice,
       });
 
+      if (draftHash !== this.currentHash) return;
       this.lastCreated = created;
       this.lastCreatedUrl = buildDedicationUrl(created.slug);
       this.el.resultUrl.textContent = this.lastCreatedUrl;
@@ -604,8 +607,20 @@ export class UIController {
     this.el.dedicationResult.hidden = true;
     this.el.dedicationForm.hidden = false;
     this.currentHash = generateShortHash(6);
-    this.el.inputSlug.value = '';
-    this.el.inputLetter.value = '';
+    this.el.dedicationForm.reset();
+    this.lastCreated = null;
+    this.lastCreatedUrl = '';
+    this.el.resultUrl.textContent = '';
+    this.el.btnResultWa.removeAttribute('href');
+    this.el.btnResultPre.removeAttribute('href');
+    this.el.btnResultOpen.removeAttribute('href');
+    this.selectedTimelineWishes = [];
+    this.setUnlockChoice(true);
+    this.selectRelationship('novios', true);
+    this.cb.onSelectTheme('electric');
+    this.cb.onSelectHorizon('citadel');
+    this.syncFromState();
+    this.el.drawerCustomize.querySelector('.drawer-content').scrollTop = 0;
     this.el.letterCharCount.textContent = '0 / 2000';
     this.updateSlugPreview();
   }

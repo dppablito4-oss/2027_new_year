@@ -109,6 +109,23 @@ class BrowserTests(unittest.TestCase):
         self.page.click("#btn-skip-typing")
         expect(self.page.locator("#story-typewriter")).to_have_text("Querida Ana")
 
+    def test_second_letter(self):
+        self.visit()
+        self.page.click("#btn-customize")
+        self.page.click('[data-rel-id="amigos"]')
+        self.page.fill("#input-custom-wish", "Privado")
+        self.page.click("#btn-add-custom-wish")
+        self.page.click("#unlock-midnight")
+        self.create("Ana")
+        self.page.click("#btn-result-new")
+        for field in ("to", "from", "letter", "custom-wish", "slug"):
+            expect(self.page.locator("#input-" + field)).to_have_value("")
+        self.create("Eva")
+        self.assertTrue(self.created[1]["open_now"])
+        self.assertEqual(self.created[1]["relationship"], "novios")
+        self.assertNotIn("Privado", self.created[1]["wishes"])
+        self.assertNotEqual(self.created[0]["slug"], self.created[1]["slug"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
