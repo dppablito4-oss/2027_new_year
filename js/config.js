@@ -216,7 +216,13 @@ export function parseRoute() {
   if (rawHash.startsWith('#/')) {
     const stripped = rawHash.slice(2);
     const [pathPart, queryPart = ''] = stripped.split('?');
-    const slug = decodeURIComponent(pathPart).replace(/^\/+|\/+$/g, '').toLowerCase();
+    let decoded;
+    try {
+      decoded = decodeURIComponent(pathPart);
+    } catch {
+      return { type: 'invalid', slug: pathPart };
+    }
+    const slug = decoded.replace(/^\/+|\/+$/g, '').toLowerCase();
     if (!slug) return { type: 'home' };
     const qs = new URLSearchParams(queryPart);
     const vista = (qs.get('vista') || '').toLowerCase();

@@ -137,6 +137,20 @@ class BrowserTests(unittest.TestCase):
         self.page.keyboard.press("h")
         expect(self.page.locator("#btn-rehearse")).to_be_hidden()
 
+    def test_navigation(self):
+        self.visit("#/%")
+        expect(self.page.locator("#btn-nf-home")).to_be_visible()
+        self.page.click("#btn-nf-home")
+        expect(self.page.locator("#neon-hero")).to_be_visible()
+        self.page.evaluate("location.hash = '#/abierta'")
+        self.page.click("#btn-create-own")
+        expect(self.page.locator("#drawer-customize")).to_be_visible()
+        self.assertTrue(self.page.url.endswith("#/"))
+        self.page.keyboard.press("Escape")
+        expect(self.page.locator("#neon-hero")).to_be_visible()
+        self.page.go_back()
+        expect(self.page.locator("#story-landing")).to_be_visible()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

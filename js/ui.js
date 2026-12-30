@@ -38,6 +38,7 @@ export class UIController {
     this.selectedTimelineWishes = [];
     this.showGeneralWishes = false;
     this.unlockNowChoice = true; // default: Anticipado (abrir ya) so users can share immediately
+    this.draft = {};
     this.currentHash = generateShortHash(6);
     this.lastCreatedUrl = '';
     this.heartSentForSlug = new Set();
@@ -195,13 +196,7 @@ export class UIController {
     this.el.btnExitZen.addEventListener('click', () => this.setZenMode(false));
 
     // Dock
-    this.el.btnModeNeon.addEventListener('click', () => {
-      this.closeAllDrawers();
-      this.cancelRehearsal();
-      this.exitStoryMode();
-      window.location.hash = '#/';
-      this.cb.onGoHome();
-    });
+    this.el.btnModeNeon.addEventListener('click', () => this.cb.onGoHome());
     this.el.btnCustomize.addEventListener('click', () => this.toggleDrawer('customize'));
     this.el.btnRehearse.addEventListener('click', () => {
       this.closeAllDrawers();
@@ -226,37 +221,27 @@ export class UIController {
     this.el.btnSkipTyping.addEventListener('click', () => this.finishTypingNow());
     this.el.btnSendHeart.addEventListener('click', () => this.handleSendHeart());
     this.el.btnCreateOwn.addEventListener('click', () => {
-      this.exitStoryMode();
+      this.cb.onGoHome();
       this.resetCreatorForm();
       this.toggleDrawer('customize');
     });
-    this.el.btnStoryHome.addEventListener('click', () => {
-      this.exitStoryMode();
-      window.location.hash = '#/';
-      this.cb.onGoHome();
-    });
+    this.el.btnStoryHome.addEventListener('click', () => this.cb.onGoHome());
 
     // Not-found
     this.el.btnNfCreate.addEventListener('click', () => {
-      this.el.notFoundCard.hidden = true;
+      this.cb.onGoHome();
       this.resetCreatorForm();
       this.toggleDrawer('customize');
     });
-    this.el.btnNfHome.addEventListener('click', () => {
-      this.el.notFoundCard.hidden = true;
-      window.location.hash = '#/';
-    });
+    this.el.btnNfHome.addEventListener('click', () => this.cb.onGoHome());
 
     // Legacy answers
     this.el.btnAnswerReply.addEventListener('click', () => {
-      this.setAnswersVisible(false);
+      this.cb.onGoHome();
       this.resetCreatorForm();
       this.toggleDrawer('customize');
     });
-    this.el.btnAnswerNeon.addEventListener('click', () => {
-      this.setAnswersVisible(false);
-      window.location.hash = '#/';
-    });
+    this.el.btnAnswerNeon.addEventListener('click', () => this.cb.onGoHome());
 
     // Code overlay quick buttons
     this.el.codePanel.querySelectorAll('[data-trigger]').forEach((btn) => {
@@ -563,7 +548,7 @@ export class UIController {
     }
 
     const finalSlug = this.updateSlugPreview();
-    const draftHash = this.currentHash;
+    const draft = this.draft;
     this.el.btnSaveDedication.disabled = true;
     this.el.btnSaveDedication.textContent = 'Guardando...';
 
@@ -584,7 +569,7 @@ export class UIController {
         open_now: this.unlockNowChoice,
       });
 
-      if (draftHash !== this.currentHash) return;
+      if (draft !== this.draft) return;
       this.lastCreated = created;
       this.lastCreatedUrl = buildDedicationUrl(created.slug);
       this.el.resultUrl.textContent = this.lastCreatedUrl;
@@ -607,6 +592,7 @@ export class UIController {
     this.el.dedicationResult.hidden = true;
     this.el.dedicationForm.hidden = false;
     this.currentHash = generateShortHash(6);
+    this.draft = {};
     this.el.dedicationForm.reset();
     this.lastCreated = null;
     this.lastCreatedUrl = '';
@@ -627,6 +613,9 @@ export class UIController {
 
   /* ==================== FULL-PAGE VERTICAL STORY LANDING ==================== */
   exitStoryMode() {
+    clearTimeout(this.letterDelay);
+    clearTimeout(this.signatureDelay);
+    cancelAnimationFrame(this.ribbonRaf);
     clearInterval(this.typeTimer);
     this.typeTimer = null;
     this.storyObservers.forEach((o) => o.disconnect());
@@ -704,7 +693,7 @@ export class UIController {
           if (entry.isIntersecting && !letterStarted) {
             letterStarted = true;
             this.el.storyEnvelopeSvg.classList.add('is-open');
-            setTimeout(() => {
+            this.letterDelay = setTimeout(() => {
               this.el.storySalutation.classList.add('visible');
               this.startCursiveTypewriter(this.fullLetterText);
             }, 950);
@@ -733,7 +722,7 @@ export class UIController {
       this.storyObservers.push(nodeObserver);
 
       // Compute & draw glowing S-curve ribbon connecting left/right nodes
-      requestAnimationFrame(() => this.drawTimelineRibbon(false));
+      this.ribbonRaf = requestAnimationFrame(() => this.drawTimelineRibbon(false));
       const ribbonObserver = new IntersectionObserver(
         (entries) => {
           entries.forEach((entry) => {
@@ -784,7 +773,7 @@ export class UIController {
     // Reveal signature + spark burst flare + real canvas sparks!
     if (!this.el.storySignatureWrap.classList.contains('visible')) {
       this.el.storySignatureWrap.classList.add('visible');
-      setTimeout(() => {
+      this.signatureDelay = setTimeout(() => {
         this.el.storySignatureWrap.classList.add('is-sparked');
         const rect = this.el.signatureSpark.getBoundingClientRect();
         this.cb.onSignatureSpark(rect.left + rect.width / 2, rect.top + rect.height / 2);

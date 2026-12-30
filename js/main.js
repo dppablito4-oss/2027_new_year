@@ -67,7 +67,7 @@ class NocturneApp {
       getCanvas: () => this.canvas,
       onToggleAudio: () => this.sound.toggle(),
       onEnableAudio: () => this.sound.setEnabled(true),
-      onGoHome: () => this.enterHome(),
+      onGoHome: () => this.goHome(),
       onUnlockDue: (card) => this.refreshLockedCard(card),
       onSignatureSpark: (x, y) => {
         const clampedX = Math.max(24, Math.min(this.width - 24, x));
@@ -218,6 +218,11 @@ class NocturneApp {
     requestAnimationFrame((t) => this.loop(t));
   }
 
+  goHome() {
+    if (location.hash !== '#/') history.pushState(null, '', '#/');
+    this.handleRoute();
+  }
+
   enterHome() {
     this.neonView = true;
     this.pendingFuseAction = null;
@@ -254,9 +259,20 @@ class NocturneApp {
     const token = ++this.routeToken;
     const route = parseRoute();
 
+    this.ui.cancelRehearsal();
+    this.ui.activeDedication = null;
+    this.ui.exitStoryMode();
+    this.ui.hideAllOverlays();
     this.ui.closeAllDrawers();
+    this.pendingFuseAction = null;
+    this.clockSpin = 0;
     this.pyro.stopShow();
     this.pyro.clearWords();
+
+    if (route.type === 'invalid') {
+      this.ui.showNotFound(route.slug);
+      return;
+    }
 
     if (route.type === 'home') {
       this.enterHome();
@@ -435,7 +451,7 @@ class NocturneApp {
       if (e.code === 'Space' && !document.body.classList.contains('story-mode')) {
         e.preventDefault(); this.pyro.salvo(5);
       } else if (e.key === 'n' || e.key === 'N') {
-        window.location.hash = '#/';
+        this.goHome();
       } else if (e.key === 'r' || e.key === 'R') {
         this.ui.startRehearse10s();
       } else if (e.key === 'm' || e.key === 'M') {
