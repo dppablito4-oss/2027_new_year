@@ -162,7 +162,7 @@ class NocturneApp {
         this.pyro.writeText(String(sec), col, 0.46, 0, true);
         this.clockSpin = Math.max(0.08, sec / 10);
       },
-      onMidnightFinale: (city, isRehearsal) => {
+      onMidnightFinale: (isRehearsal) => {
         this.clockSpin = 0;
         this.codePhase = 'skywrite';
         this.sound.playMidnightBell();
@@ -245,9 +245,16 @@ class NocturneApp {
         this.ui.showLockedDedication(fresh);
         return;
       }
+      this.pyro.stopShow();
+      this.pyro.clearWords();
+      this.pyro.setAvoidCenter(true);
+      this.codePhase = 'fireworks';
       this.ui.showStoryLanding(fresh);
-      this.pyro.salvo(9);
       this.sound.playMidnightBell();
+      this.pyro.playShow([
+        { salvo: 9, wait: 0.7 },
+        { words: fresh.recipient_name, c: C_GOLD, hold: 2.2 },
+      ]);
     } catch {
       if (token !== this.routeToken || card !== this.ui.activeDedication) return;
       this.ui.nextUnlockCheck = Date.now() + 5000;
@@ -380,10 +387,9 @@ class NocturneApp {
     this.height = window.innerHeight;
     const isMobile = this.width < 768;
     this.horizonY = Math.round(this.height * (isMobile ? 0.70 : 0.74));
-    const dpr = this.tier.dpr;
-    this.canvas.width = Math.max(1, Math.floor(this.width * dpr));
-    this.canvas.height = Math.max(1, Math.floor(this.height * dpr));
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Match the resolution of the sky and effects buffers.
+    this.canvas.width = Math.max(1, this.width);
+    this.canvas.height = Math.max(1, this.height);
     this.skyCanvas.width = Math.max(1, Math.floor(this.width));
     this.skyCanvas.height = Math.max(1, Math.floor(this.horizonY));
     this.pyro.configure(this.width, this.height, this.horizonY, this.tier.maxSparks, this.tier.reducedMotion);
@@ -448,7 +454,7 @@ class NocturneApp {
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement ? document.activeElement.tagName : '';
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      if (e.code === 'Space' && !document.body.classList.contains('story-mode')) {
+      if (e.code === 'Space' && tag === 'BODY' && !document.body.classList.contains('story-mode')) {
         e.preventDefault(); this.pyro.salvo(5);
       } else if (e.key === 'n' || e.key === 'N') {
         this.goHome();

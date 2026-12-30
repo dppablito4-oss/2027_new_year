@@ -205,8 +205,8 @@ function sanitizeText(value, maxLen, fallback = '') {
 /**
  * Hash route parser:
  *  - `#/<slug>`                     -> Supabase dedication
- *  - `#/<slug>?vista=2027`          -> Force post-New-Year view (no countdown)
- *  - `#/<slug>?vista=anticipada`    -> Force anticipated view (with countdown)
+ *  - `#/<slug>?vista=2027`          -> Author preview in the original tab
+ *  - `#/<slug>?vista=anticipada`    -> Author preview with countdown
  *  - `#/<slug>?abrir=1`             -> Same as `?vista=2027`
  *  - `#to=...&from=...&m=...`       -> Legacy stateless wish envelope
  *  - empty / `#/`                   -> Home giant neon countdown
@@ -283,12 +283,9 @@ export function buildDedicationWhatsAppUrl(dedication, isAnticipatedOpen = false
 
 export function detectDeviceTier(width = window.innerWidth) {
   const isMobile = width < 768;
-  // The sky and effects buffers are already rendered at CSS pixel resolution.
-  const dpr = 1;
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return {
     isMobile,
-    dpr,
     reducedMotion,
     maxSparks: isMobile ? 1900 : 2800,
     starCount: isMobile ? 55 : 105,

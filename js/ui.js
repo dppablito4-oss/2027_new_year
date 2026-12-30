@@ -632,6 +632,7 @@ export class UIController {
 
   showStoryLanding(dedication, { showCountdown = false } = {}) {
     this.activeDedication = dedication;
+    this.serverOffset = dedication.server_now ? Date.parse(dedication.server_now) - Date.now() : 0;
     this.storyShowCountdown = Boolean(showCountdown);
     this.hideAllOverlays();
     this.exitStoryMode();
@@ -1075,10 +1076,13 @@ export class UIController {
   capturePostcard() {
     const canvas = this.cb.getCanvas();
     const out = document.createElement('canvas');
-    out.width = canvas.width; out.height = canvas.height;
+    // Keep high-density postcard downloads independent of live render cost.
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    out.width = canvas.width * scale;
+    out.height = canvas.height * scale;
     const ctx = out.getContext('2d');
     ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, out.width, out.height);
-    ctx.drawImage(canvas, 0, 0);
+    ctx.drawImage(canvas, 0, 0, out.width, out.height);
     const fs = Math.max(12, Math.round(out.width * 0.012));
     ctx.font = `500 ${fs}px "JetBrains Mono", monospace`;
     ctx.fillStyle = 'rgba(255,246,239,0.56)';
@@ -1200,14 +1204,14 @@ export class UIController {
         } else if (leftSec <= 0) {
           this.rehearseTargetMs = null;
           document.body.classList.remove('rehearsing');
-          this.cb.onMidnightFinale(city, true, null);
+          this.cb.onMidnightFinale(true);
         }
       }
       return;
     }
 
     const diffCity = this.midnights.get(city.id) - Date.now();
-    const diffPeru = new Date(PERU_2027_ISO).getTime() - Date.now();
+    const diffPeru = Date.parse(PERU_2027_ISO) - Date.now() - (this.serverOffset || 0);
 
     // Update Story countdown if in anticipated mode
     if (this.activeDedication && document.body.classList.contains('story-mode') && this.storyShowCountdown) {
@@ -1240,7 +1244,7 @@ export class UIController {
       this.el.neonTimer.textContent = '2027';
       if (diffCity > -15000 && !this.lastLiveMidnightFired[city.id]) {
         this.lastLiveMidnightFired[city.id] = true;
-        this.cb.onMidnightFinale(city, false, null);
+        this.cb.onMidnightFinale(false);
       }
     } else {
       this.el.cdPill.classList.remove('is-live');

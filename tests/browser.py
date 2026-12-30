@@ -184,6 +184,26 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator("#story-typewriter")).to_have_text("Carta de prueba")
         expect(self.page.locator("#btn-skip-typing")).to_be_hidden()
 
+    def test_home_rehearsal(self):
+        self.visit()
+        self.page.click("#btn-rehearse")
+        expect(self.page.locator("body")).to_have_class("rehearsing")
+        self.page.evaluate("now += 11000")
+        self.page.wait_for_function("!document.body.classList.contains('rehearsing')")
+        expect(self.page.locator("#story-landing")).to_be_hidden()
+
+    def test_long_letter(self):
+        self.visit()
+        self.page.click("#btn-customize")
+        self.page.fill("#input-to", "Ana")
+        self.page.fill("#input-from", "José")
+        self.page.fill("#input-letter", "A" * 2000)
+        self.page.click("#btn-save-dedication")
+        self.page.click("#btn-result-open")
+        self.page.locator("#story-letter-section").scroll_into_view_if_needed()
+        expect(self.page.locator("#btn-skip-typing")).to_be_visible()
+        expect(self.page.locator("#story-typewriter")).to_have_text("A" * 2000, timeout=13000)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
