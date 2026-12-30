@@ -6,30 +6,33 @@
   <meta name="theme-color" content="#000000">
   <meta name="color-scheme" content="dark">
   <title>2027 · Feliz Año Nuevo</title>
-  <meta name="description" content="Experiencia minimalista AMOLED de Año Nuevo 2027 con cuenta regresiva neón, fuegos artificiales y dedicatorias personalizadas.">
+  <meta name="description" content="Experiencia minimalista AMOLED de Año Nuevo 2027 con cuenta regresiva neón, fuegos artificiales y dedicatorias verticales con carta cursiva y deseos.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="2027 · Feliz Año Nuevo">
-  <meta property="og:description" content="Dedica un enlace único para tus seres queridos en Año Nuevo 2027 sobre negro puro AMOLED.">
+  <meta property="og:description" content="Crea tu dedicatoria con URL única, carta escrita a mano, línea de deseos y fuegos artificiales sobre negro puro AMOLED.">
   <meta property="og:url" content="https://2027newyear.sypablitodp.site/">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="2027 · Feliz Año Nuevo">
-  <meta name="twitter:description" content="Cuenta regresiva neón y dedicatorias personalizadas para 2027.">
+  <meta name="twitter:description" content="Dedicatorias AMOLED con cuenta regresiva neón y fuegos artificiales para 2027.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="favicon.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Space+Grotesk:wght@400;500;600;700&family=Vibur&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Space+Grotesk:wght@400;500;600;700&family=Vibur&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body class="neon-view">
   <h1 class="sr-only">Feliz Año Nuevo 2027</h1>
   <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- Full-viewport pure #000000 AMOLED canvas -->
+  <!-- Fixed full-viewport pure #000000 AMOLED fireworks canvas -->
   <canvas id="stage-canvas" aria-label="Escenario interactivo de fuegos artificiales para Año Nuevo 2027."></canvas>
 
-  <!-- Whisper-quiet top bar (left empty, pill only outside Neon view, 3 tiny icons right) -->
+  <!-- Subtle dark vignette used only while scrolling the vertical story so handwritten text pops cleanly -->
+  <div id="story-backdrop" class="story-backdrop" aria-hidden="true"></div>
+
+  <!-- Whisper-quiet top bar -->
   <header class="hud-layer hud-top" aria-label="Controles rápidos">
     <div class="hud-spacer" aria-hidden="true"></div>
 
@@ -66,7 +69,7 @@
     </div>
   </header>
 
-  <!-- Ultra-clean Neon Countdown Hero (zero clutter on Home; personalized on locked #/<slug>) -->
+  <!-- Ultra-clean Neon Countdown Hero (Home OR Locked Pre-New-Year #/<slug>) -->
   <section id="neon-hero" class="hud-layer neon-hero" aria-label="Cuenta regresiva neón 2027">
     <p id="neon-recipient" class="neon-recipient" hidden></p>
     <h2 id="neon-banner" class="neon-banner">Happy New Year</h2>
@@ -77,41 +80,111 @@
     </div>
   </section>
 
-  <!-- Shared Envelope Overlay (for unlocked #/<slug> or legacy #to=... wishes) -->
+  <!-- Full-Page Vertical Scrolling AMOLED Story Landing (no modal box!) -->
+  <main id="story-landing" class="story-landing" hidden>
+    <!-- Section 1: Hero pinned over fireworks with greeting + recipient name (+ optional countdown if anticipated before Jan 1) -->
+    <section class="story-hero" aria-label="Saludo de Año Nuevo">
+      <div class="story-hero-inner">
+        <h2 id="story-headline" class="neon-banner story-headline">Feliz Año Nuevo 2027</h2>
+        <p id="story-recipient" class="story-recipient"></p>
+        <div id="story-countdown-wrap" class="story-countdown-wrap" hidden>
+          <div id="story-timer" class="neon-timer story-timer" role="timer" aria-live="off">--d --h --m --s</div>
+        </div>
+      </div>
+      <div class="story-scroll-cue" id="story-scroll-cue" aria-hidden="true">
+        <span>Desliza para leer tu carta</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+      </div>
+    </section>
+
+    <!-- Section 2: Unfolding glowing envelope & cursive handwritten letter directly on pure black canvas -->
+    <section id="story-letter-section" class="story-letter-section" aria-label="Carta dedicada">
+      <div id="story-envelope-wrap" class="story-envelope-wrap">
+        <svg id="story-envelope-svg" class="story-envelope-svg" viewBox="0 0 220 148" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="envGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="var(--neon-a)" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="var(--neon-b)" stop-opacity="0.95"/>
+            </linearGradient>
+          </defs>
+          <!-- Envelope back body -->
+          <rect x="14" y="34" width="192" height="104" rx="12" fill="rgba(0,0,0,0.82)" stroke="url(#envGrad)" stroke-width="2"/>
+          <!-- Inner glowing letter peeking up when opened -->
+          <g class="env-letter-slip">
+            <rect x="30" y="42" width="160" height="86" rx="6" fill="rgba(12,12,18,0.92)" stroke="rgba(255,246,239,0.28)" stroke-width="1"/>
+            <line x1="48" y1="62" x2="148" y2="62" stroke="rgba(255,246,239,0.45)" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="48" y1="76" x2="168" y2="76" stroke="rgba(255,246,239,0.28)" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="48" y1="90" x2="132" y2="90" stroke="rgba(255,246,239,0.28)" stroke-width="1.5" stroke-linecap="round"/>
+          </g>
+          <!-- Side & bottom fold lines -->
+          <path d="M16 134 L94 82 Q110 72 126 82 L204 134" stroke="url(#envGrad)" stroke-width="1.4" stroke-opacity="0.7" fill="rgba(0,0,0,0.68)"/>
+          <!-- Animated top flap -->
+          <g class="env-flap">
+            <path d="M16 38 Q110 108 204 38 L204 38 Q110 26 16 38 Z" fill="rgba(8,8,14,0.94)" stroke="url(#envGrad)" stroke-width="2" stroke-linejoin="round"/>
+          </g>
+          <!-- Glowing wax seal heart -->
+          <g class="env-seal">
+            <circle cx="110" cy="79" r="14" fill="var(--neon-a)" opacity="0.28"/>
+            <circle cx="110" cy="79" r="9.5" fill="rgba(0,0,0,0.9)" stroke="var(--neon-b)" stroke-width="1.6"/>
+            <path d="M110 83.4c-.3-.2-4.6-2.9-4.6-5.5a2.5 2.5 0 0 1 4.6-1.3 2.5 2.5 0 0 1 4.6 1.3c0 2.6-4.3 5.3-4.6 5.5z" fill="var(--neon-b)"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="story-letter-canvas">
+        <p id="story-salutation" class="story-salutation"></p>
+        <p class="story-typewriter-wrap">
+          <span id="story-typewriter" class="story-typewriter"></span><span id="typewriter-cursor" class="typewriter-cursor" aria-hidden="true"></span>
+        </p>
+        <button type="button" id="btn-skip-typing" class="skip-typing-btn" hidden>Ver carta completa</button>
+
+        <div id="story-signature-wrap" class="story-signature-wrap">
+          <div class="signature-stage">
+            <span id="story-signature" class="story-signature"></span>
+            <span id="signature-spark" class="signature-spark" aria-hidden="true"></span>
+          </div>
+          <button type="button" id="btn-send-heart" class="heart-inline-btn" aria-label="Enviar corazón">
+            <span aria-hidden="true">♥</span>
+            <span id="land-hearts-count">0</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Alternating Left/Right Glowing Wishes Timeline joined by dynamic luminous S-curve ribbon -->
+    <section id="story-wishes-section" class="story-wishes-section" aria-label="Deseos para 2027" hidden>
+      <h3 class="story-section-title">Mis deseos para ti en 2027</h3>
+      <div id="wishes-timeline-wrap" class="wishes-timeline-wrap">
+        <svg id="timeline-ribbon-svg" class="timeline-ribbon" aria-hidden="true">
+          <path id="ribbon-glow-path" class="ribbon-glow-path" fill="none"/>
+          <path id="ribbon-core-path" class="ribbon-core-path" fill="none"/>
+        </svg>
+        <ol id="wishes-timeline" class="wishes-timeline"></ol>
+      </div>
+    </section>
+
+    <!-- Section 4: Persistent closing actions -->
+    <footer class="story-footer">
+      <button type="button" id="btn-create-own" class="primary-btn compact">Crear mi dedicatoria 2027</button>
+      <button type="button" id="btn-story-home" class="secondary-btn compact">Ver fuegos en vivo</button>
+    </footer>
+  </main>
+
+  <!-- Shared Envelope Overlay (for legacy #to=... wishes only) -->
   <section id="wish-envelope" class="hud-layer wish-envelope" role="dialog" aria-modal="true" aria-labelledby="env-who" hidden>
     <p id="env-who" class="env-title"></p>
     <p id="env-whom" class="env-whom"></p>
-    <button type="button" id="btn-light-fuse" class="fuse-btn">Abrir dedicatoria</button>
+    <button type="button" id="btn-light-fuse" class="fuse-btn">Encender la mecha</button>
   </section>
-
-  <!-- Post-New-Year Editorial Dedication Landing Card -->
-  <article id="dedication-landing" class="hud-layer dedication-landing" aria-labelledby="land-headline" hidden>
-    <div class="land-scroll">
-      <p id="land-recipient" class="land-recipient"></p>
-      <h2 id="land-headline" class="land-headline"></h2>
-      <div class="land-rule" aria-hidden="true"></div>
-      <div id="land-body" class="land-body"></div>
-      <p id="land-signature" class="land-signature"></p>
-    </div>
-    <div class="land-actions">
-      <button type="button" id="btn-send-heart" class="land-btn heart-btn" aria-label="Enviar corazón">
-        <span aria-hidden="true">♥</span>
-        <span id="land-hearts-count">0</span>
-      </button>
-      <button type="button" id="btn-hide-landing" class="land-btn">Ver fuegos</button>
-      <button type="button" id="btn-create-own" class="land-btn primary">Crear mi link</button>
-    </div>
-  </article>
-
-  <!-- Floating pill when user minimizes the dedication letter to watch fireworks -->
-  <button type="button" id="btn-reopen-landing" class="hud-layer reopen-landing-pill" hidden>Leer carta</button>
 
   <!-- Clean Not-Found State for unknown #/<slug> -->
   <section id="dedication-not-found" class="hud-layer not-found-card" role="dialog" aria-labelledby="nf-title" hidden>
-    <h2 id="nf-title" class="nf-title">Esta URL está libre</h2>
+    <h2 id="nf-title" class="nf-title">Esta dedicatoria no existe</h2>
     <p id="nf-slug" class="nf-slug"></p>
     <div class="nf-actions">
-      <button type="button" id="btn-nf-create" class="primary-btn compact">Crear esta dedicatoria</button>
+      <button type="button" id="btn-nf-create" class="primary-btn compact">Crear una nueva</button>
       <button type="button" id="btn-nf-home" class="secondary-btn compact">Ir al inicio</button>
     </div>
   </section>
@@ -142,7 +215,7 @@
 <span class="cl" data-phase="fireworks"><span class="ln"> 5</span>  <span class="fn">fireworks</span>(<span class="vr">t</span>);</span>
 <span class="cl" data-phase="cond"><span class="ln"> 6</span>  <span class="kw">if</span> (<span class="vr">t</span> &gt; <span class="nm">3.8</span>) {</span>
 <span class="cl" data-phase="wish"><span class="ln"> 7</span>    <span class="fn">skyWrite</span>(<span class="vr">wish</span>, <span class="vr">t</span>, <span class="st" id="code-wish-col">"#ffffff"</span>);</span>
-<span class="cl" data-phase="year"><span class="ln"> 8</span>    <span class="fn">skyWrite</span>(<span class="vr">year</span>, <span class="vr">t</span>, <span class="st" id="code-year-col">"#ffcf68"</span>);</span>
+<span class="cl" data-phase="year"><span class="ln"> 8</span>    <span class="fn">skyWrite</span>(<span class="vr">year</span>, <span class="vr">t</span>, <span class="st" id="code-year-col">"#66b2ff"</span>);</span>
 <span class="cl" data-phase="cond"><span class="ln"> 9</span>  }</span>
 <span class="cl" data-phase="header"><span class="ln">10</span>}</span></code></pre>
     <div class="code-presets">
@@ -176,7 +249,7 @@
         <span class="dock-label">Neón</span>
       </button>
 
-      <button type="button" id="btn-customize" class="dock-btn" aria-controls="drawer-customize" aria-expanded="false" title="Crear dedicatoria con URL personalizada">
+      <button type="button" id="btn-customize" class="dock-btn" aria-controls="drawer-customize" aria-expanded="false" title="Crear dedicatoria personalizada">
         <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
         </svg>
@@ -212,19 +285,19 @@
 
   <div id="drawer-scrim" class="hud-layer drawer-scrim" hidden></div>
 
-  <!-- Drawer 1: Crear dedicatoria personalizada (Supabase #/<slug>) -->
+  <!-- Drawer 1: Crear dedicatoria 2027 -->
   <section id="drawer-customize" class="hud-layer drawer" role="dialog" aria-modal="false" aria-labelledby="title-customize" hidden>
     <div class="drawer-handle" aria-hidden="true"></div>
     <div class="drawer-header">
       <div>
         <h2 id="title-customize" class="drawer-title">Crear dedicatoria 2027</h2>
-        <p class="drawer-subtitle">Genera tu URL única con saludo previo y carta para medianoche.</p>
+        <p class="drawer-subtitle">Elige temática, color, carta y deseos para tu link único.</p>
       </div>
       <button type="button" class="drawer-close" data-close-drawer aria-label="Cerrar panel">×</button>
     </div>
 
     <div class="drawer-content">
-      <!-- Success share state shown immediately after creating in Supabase -->
+      <!-- Success share panel -->
       <div id="dedication-result" class="result-box" hidden>
         <p class="result-title">Tu dedicatoria está lista</p>
         <div id="result-url" class="result-url mono"></div>
@@ -233,78 +306,88 @@
           <a id="btn-result-wa" class="secondary-btn compact" href="#" target="_blank" rel="noopener">WhatsApp</a>
         </div>
         <div class="action-row">
-          <a id="btn-result-pre" class="secondary-btn compact" href="#">Ver previa</a>
-          <a id="btn-result-open" class="secondary-btn compact" href="#">Ver carta 2027</a>
+          <a id="btn-result-pre" class="secondary-btn compact" href="#">Ver anticipado</a>
+          <a id="btn-result-open" class="secondary-btn compact" href="#">Ver modo 2027</a>
         </div>
         <button type="button" id="btn-result-new" class="mini-btn">Crear otra dedicatoria</button>
       </div>
 
       <form id="dedication-form" class="dedication-form" novalidate>
+        <!-- Relationship Theme Presets -->
         <div class="field-group">
-          <div class="list-header">
-            <label for="input-slug" class="field-label">URL personalizada</label>
-            <span id="slug-status" class="slug-status"></span>
-          </div>
-          <div class="slug-input-wrap">
-            <span class="slug-prefix mono">/#/</span>
-            <input id="input-slug" class="field-input slug-field mono" type="text" maxlength="48" autocomplete="off" placeholder="para-mi-familia">
-          </div>
+          <span class="field-label">Temática / relación</span>
+          <div id="relationship-grid" class="relationship-grid" role="radiogroup" aria-label="Temática de relación"></div>
         </div>
 
+        <!-- 7 Vivid AMOLED Theme Colors -->
+        <div class="field-group">
+          <span class="field-label">Color y contraste</span>
+          <div id="palette-grid" class="palette-grid seven" role="radiogroup" aria-label="Color del tema"></div>
+        </div>
+
+        <!-- Para / De -->
         <div class="field-row equal">
           <div class="field-group">
             <label for="input-to" class="field-label">Para</label>
-            <input id="input-to" class="field-input" type="text" maxlength="40" autocomplete="off" placeholder="Mamá, Ana...">
+            <input id="input-to" class="field-input" type="text" maxlength="40" autocomplete="off" placeholder="Saly, Mamá...">
           </div>
           <div class="field-group">
-            <label for="input-from" class="field-label">De</label>
+            <label for="input-from" class="field-label">De (tu firma)</label>
             <input id="input-from" class="field-input" type="text" maxlength="40" autocomplete="off" placeholder="Tu nombre">
           </div>
         </div>
 
-        <div class="field-group">
-          <label for="input-pre-greeting" class="field-label">Saludo antes de medianoche</label>
-          <input id="input-pre-greeting" class="field-input" type="text" maxlength="60" value="¡Felices Fiestas!" autocomplete="off">
-          <div class="preset-row">
-            <button type="button" class="chip-btn" data-pre-preset="¡Felices Fiestas!">¡Felices Fiestas!</button>
-            <button type="button" class="chip-btn" data-pre-preset="Feliz Año Nuevo">Feliz Año Nuevo</button>
-            <button type="button" class="chip-btn" data-pre-preset="¡Felices Fiestas Patrias!">Fiestas Patrias</button>
-          </div>
-        </div>
-
-        <div class="field-group">
-          <label for="input-headline" class="field-label">Título al llegar el 2027</label>
-          <input id="input-headline" class="field-input" type="text" maxlength="80" value="Feliz Año Nuevo 2027" autocomplete="off">
-        </div>
-
+        <!-- Custom URL + Auto Random Hash -->
         <div class="field-group">
           <div class="list-header">
-            <label for="input-letter" class="field-label">Tu carta / dedicatoria</label>
-            <span id="letter-char-count" class="char-count">0 / 1800</span>
+            <label for="input-slug" class="field-label">URL personalizada (con hash único)</label>
+            <button type="button" id="btn-regen-hash" class="link-mini-btn" title="Generar nuevo código único">Cambiar hash</button>
           </div>
-          <textarea id="input-letter" class="field-textarea" maxlength="1800" rows="4" placeholder="Escribe lo que quieres que lea cuando llegue el 2027..."></textarea>
+          <input id="input-slug" class="field-input mono" type="text" maxlength="44" autocomplete="off" placeholder="amor-de-mi-vida">
+          <div id="slug-preview-full" class="slug-preview-full mono">/#/para-ti-a7k2m9</div>
         </div>
 
+        <!-- Letter Body -->
+        <div class="field-group">
+          <div class="list-header">
+            <label for="input-letter" class="field-label">Tu cartita</label>
+            <button type="button" id="btn-fill-sample-letter" class="link-mini-btn">Usar plantilla</button>
+          </div>
+          <textarea id="input-letter" class="field-textarea" maxlength="2000" rows="4" placeholder="Escribe la nota que se abrirá con letra cursiva..."></textarea>
+          <span id="letter-char-count" class="char-count">0 / 2000</span>
+        </div>
+
+        <!-- Selectable Wishes Timeline Builder -->
+        <div class="field-group">
+          <div class="list-header">
+            <span class="field-label">Deseos en línea del tiempo (<span id="selected-wishes-count">0</span>/10)</span>
+            <button type="button" id="btn-toggle-general-wishes" class="link-mini-btn">Ver generales</button>
+          </div>
+          <div id="preset-wishes-list" class="preset-wishes-list"></div>
+          <div class="custom-wish-row">
+            <input id="input-custom-wish" class="field-input" type="text" maxlength="140" autocomplete="off" placeholder="O escribe un deseo propio...">
+            <button type="button" id="btn-add-custom-wish" class="secondary-btn compact">+</button>
+          </div>
+          <div id="selected-wishes-list" class="selected-wishes-list"></div>
+        </div>
+
+        <!-- Opening Timing -->
         <div class="field-group">
           <span class="field-label">Cuándo se abre la carta</span>
           <div class="unlock-grid" role="radiogroup" aria-label="Momento de apertura">
-            <button type="button" id="unlock-midnight" class="horizon-card" role="radio" aria-checked="true">Al llegar 2027</button>
-            <button type="button" id="unlock-now" class="horizon-card" role="radio" aria-checked="false">Abrir desde ya</button>
+            <button type="button" id="unlock-now" class="horizon-card" role="radio" aria-checked="true">Anticipado (abrir ya)</button>
+            <button type="button" id="unlock-midnight" class="horizon-card" role="radio" aria-checked="false">Solo el 1 de enero</button>
           </div>
         </div>
 
-        <div class="field-group">
-          <span class="field-label">Paleta AMOLED</span>
-          <div id="palette-grid" class="palette-grid" role="radiogroup" aria-label="Paletas de color"></div>
-        </div>
-
+        <!-- Skyline Horizon -->
         <div class="field-group">
           <span class="field-label">Horizonte</span>
           <div id="horizon-grid" class="horizon-grid" role="radiogroup" aria-label="Horizontes"></div>
         </div>
 
         <div class="action-stack">
-          <button type="submit" id="btn-save-dedication" class="primary-btn">Crear URL personalizada</button>
+          <button type="submit" id="btn-save-dedication" class="primary-btn">Crear dedicatoria</button>
           <div class="action-row">
             <button type="button" id="btn-apply-text" class="secondary-btn compact">Probar en cielo</button>
             <button type="button" id="btn-capture-png" class="secondary-btn compact">Postal PNG</button>

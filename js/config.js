@@ -1,97 +1,134 @@
 /**
- * Nocturne 2027 — Configuration, palettes, horizons, world cities & hash router.
+ * Nocturne 2027 — Configuration, 7 high-contrast AMOLED color themes,
+ * horizons, world cities, hash router, and unique slug hash generator.
  */
 
 export const PALETTES = {
-  neon: {
-    id: 'neon',
-    name: 'Neón',
+  electric: {
+    id: 'electric',
+    name: 'Azul',
     wish: '#FFFFFF',
-    year: '#FFCF68',
+    year: '#66B2FF',
     dedication: '#5CE6FF',
-    accent: '#5CE6FF',
-    secondary: '#BC13FE',
-    neonA: '#5271ff',
-    neonB: '#bc13fe',
-    promenade: '#5271ff',
-    clockGlow: '#9EC5FF',
-    windowWarm: '#D7E7FF',
-    windowCool: '#BC13FE',
-    fwPalette: [0, 3, 6, 4, 1, 5],
-    wishColorIdx: [1, 0],
-    yearColorIdx: [2, 0],
+    accent: '#4D94FF',
+    secondary: '#5CE6FF',
+    neonA: '#2563ff',
+    neonB: '#5ce6ff',
+    promenade: '#2563ff',
+    clockGlow: '#93C5FD',
+    windowWarm: '#DBEAFE',
+    windowCool: '#5CE6FF',
+    fwPalette: [3, 1, 0, 6, 5],
+    wishColorIdx: [1, 3],
+    yearColorIdx: [3, 1],
   },
-  champagne: {
-    id: 'champagne',
-    name: 'Champagne',
+  sky: {
+    id: 'sky',
+    name: 'Celeste',
+    wish: '#F0FDFF',
+    year: '#5CE6FF',
+    dedication: '#A7FFE8',
+    accent: '#5CE6FF',
+    secondary: '#7DF9FF',
+    neonA: '#00c8ff',
+    neonB: '#7df9ff',
+    promenade: '#00c8ff',
+    clockGlow: '#A5F3FC',
+    windowWarm: '#E0F7FF',
+    windowCool: '#5CE6FF',
+    fwPalette: [3, 5, 1, 0],
+    wishColorIdx: [1, 3],
+    yearColorIdx: [3],
+  },
+  purple: {
+    id: 'purple',
+    name: 'Morado',
+    wish: '#FFFFFF',
+    year: '#D8B4FE',
+    dedication: '#C084FC',
+    accent: '#C084FC',
+    secondary: '#BC13FE',
+    neonA: '#7c3aed',
+    neonB: '#bc13fe',
+    promenade: '#9333ea',
+    clockGlow: '#DDD6FE',
+    windowWarm: '#F3E8FF',
+    windowCool: '#BC13FE',
+    fwPalette: [6, 4, 1, 3, 0],
+    wishColorIdx: [1, 6],
+    yearColorIdx: [6],
+  },
+  pink: {
+    id: 'pink',
+    name: 'Rosado',
+    wish: '#FFF5F8',
+    year: '#FF85C0',
+    dedication: '#FFA6D0',
+    accent: '#FF6B9D',
+    secondary: '#FF85C0',
+    neonA: '#ff4d94',
+    neonB: '#ff85c0',
+    promenade: '#ff4d94',
+    clockGlow: '#FBCFE8',
+    windowWarm: '#FFE4EF',
+    windowCool: '#FF85C0',
+    fwPalette: [4, 2, 1, 0, 6],
+    wishColorIdx: [1, 4],
+    yearColorIdx: [4],
+  },
+  gold: {
+    id: 'gold',
+    name: 'Dorado',
     wish: '#FFF6EF',
     year: '#FFCF68',
     dedication: '#FFE4A8',
     accent: '#FFCF68',
-    secondary: '#5CE6FF',
-    neonA: '#5271ff',
-    neonB: '#bc13fe',
+    secondary: '#F59E0B',
+    neonA: '#f59e0b',
+    neonB: '#ffcf68',
     promenade: '#FFCF68',
     clockGlow: '#FFCF68',
     windowWarm: '#FFE1A3',
-    windowCool: '#5CE6FF',
-    fwPalette: [0, 1, 7, 3, 4, 2],
+    windowCool: '#F59E0B',
+    fwPalette: [0, 1, 7, 2],
     wishColorIdx: [1, 0],
     yearColorIdx: [0],
-  },
-  aurora: {
-    id: 'aurora',
-    name: 'Aurora',
-    wish: '#E8FBFF',
-    year: '#5CE6FF',
-    dedication: '#A7FFE8',
-    accent: '#5CE6FF',
-    secondary: '#34F5C5',
-    neonA: '#0099ff',
-    neonB: '#34f5c5',
-    promenade: '#5CE6FF',
-    clockGlow: '#7DEEFF',
-    windowWarm: '#D6FAFF',
-    windowCool: '#34F5C5',
-    fwPalette: [3, 5, 1, 6, 0],
-    wishColorIdx: [1, 3],
-    yearColorIdx: [5],
-  },
-  ember: {
-    id: 'ember',
-    name: 'Ámbar',
-    wish: '#FFF3E6',
-    year: '#FF7A45',
-    dedication: '#FFD166',
-    accent: '#FF7A45',
-    secondary: '#FFD166',
-    neonA: '#ff4b5c',
-    neonB: '#ff9a3c',
-    promenade: '#FF8A3D',
-    clockGlow: '#FFA25A',
-    windowWarm: '#FFD18A',
-    windowCool: '#FF7A45',
-    fwPalette: [2, 7, 0, 4, 1],
-    wishColorIdx: [1, 7],
-    yearColorIdx: [2],
   },
   emerald: {
     id: 'emerald',
     name: 'Esmeralda',
     wish: '#EEFFF9',
     year: '#34F5C5',
-    dedication: '#FFCF68',
+    dedication: '#A7F3D0',
     accent: '#34F5C5',
-    secondary: '#FFCF68',
-    neonA: '#00c99d',
-    neonB: '#5271ff',
-    promenade: '#34F5C5',
-    clockGlow: '#52F7CE',
-    windowWarm: '#FFF2C2',
+    secondary: '#10B981',
+    neonA: '#10b981',
+    neonB: '#34f5c5',
+    promenade: '#10b981',
+    clockGlow: '#6EE7B7',
+    windowWarm: '#D1FAE5',
     windowCool: '#34F5C5',
-    fwPalette: [5, 0, 3, 1, 4],
+    fwPalette: [5, 0, 3, 1],
     wishColorIdx: [1, 5],
-    yearColorIdx: [0],
+    yearColorIdx: [5],
+  },
+  crimson: {
+    id: 'crimson',
+    name: 'Rojo',
+    wish: '#FFF2F4',
+    year: '#FF6B81',
+    dedication: '#FF99AA',
+    accent: '#FF4D6D',
+    secondary: '#FF5E7E',
+    neonA: '#e11d48',
+    neonB: '#ff5e7e',
+    promenade: '#e11d48',
+    clockGlow: '#FECDD3',
+    windowWarm: '#FFE4E6',
+    windowCool: '#FF5E7E',
+    fwPalette: [2, 4, 0, 1],
+    wishColorIdx: [1, 2],
+    yearColorIdx: [2],
   },
 };
 
@@ -118,10 +155,46 @@ export const DEFAULT_STATE = {
   year: '2027',
   to: '',
   from: '',
-  theme: 'neon',
+  theme: 'electric',
   horizon: 'citadel',
   cityId: 'lima',
 };
+
+const HASH_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+export function generateShortHash(len = 6) {
+  const arr = new Uint8Array(len);
+  if (window.crypto && window.crypto.getRandomValues) {
+    window.crypto.getRandomValues(arr);
+  } else {
+    for (let i = 0; i < len; i++) arr[i] = Math.floor(Math.random() * 256);
+  }
+  let out = '';
+  for (let i = 0; i < len; i++) {
+    out += HASH_ALPHABET[arr[i] % HASH_ALPHABET.length];
+  }
+  return out;
+}
+
+export function cleanSlugBase(input = '') {
+  return String(input)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 52);
+}
+
+export function composeUniqueSlug(baseInput, hash = generateShortHash(6)) {
+  const base = cleanSlugBase(baseInput) || 'para-ti';
+  const cleanHash = String(hash || generateShortHash(6))
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 8);
+  const trimmedBase = base.slice(0, Math.max(2, 64 - 1 - cleanHash.length)).replace(/-+$/g, '');
+  return `${trimmedBase}-${cleanHash}`;
+}
 
 function sanitizeText(value, maxLen, fallback = '') {
   if (typeof value !== 'string') return fallback;
@@ -130,10 +203,13 @@ function sanitizeText(value, maxLen, fallback = '') {
 }
 
 /**
- * Parses the current hash route:
- *  - `#/<slug>` or `#/<slug>?abrir=1`  -> Supabase dedication landing
- *  - `#to=...&from=...&m=...`          -> Legacy stateless wish envelope
- *  - empty / `#/`                      -> Home giant neon countdown
+ * Hash route parser:
+ *  - `#/<slug>`                     -> Supabase dedication
+ *  - `#/<slug>?vista=2027`          -> Force post-New-Year view (no countdown)
+ *  - `#/<slug>?vista=anticipada`    -> Force anticipated view (with countdown)
+ *  - `#/<slug>?abrir=1`             -> Same as `?vista=2027`
+ *  - `#to=...&from=...&m=...`       -> Legacy stateless wish envelope
+ *  - empty / `#/`                   -> Home giant neon countdown
  */
 export function parseRoute() {
   const rawHash = window.location.hash || '';
@@ -143,10 +219,12 @@ export function parseRoute() {
     const slug = decodeURIComponent(pathPart).replace(/^\/+|\/+$/g, '').toLowerCase();
     if (!slug) return { type: 'home' };
     const qs = new URLSearchParams(queryPart);
+    const vista = (qs.get('vista') || '').toLowerCase();
     return {
       type: 'dedication',
       slug,
-      preview: qs.get('abrir') === '1' || qs.get('open') === '1',
+      forcePost2027: vista === '2027' || qs.get('abrir') === '1' || qs.get('open') === '1',
+      forceAnticipated: vista === 'anticipada',
     };
   }
 
@@ -159,9 +237,9 @@ export function parseRoute() {
   if (hasLegacy) {
     return {
       type: 'legacy-wish',
-      to: sanitizeText(hashParams.get('to'), 24, ''),
-      from: sanitizeText(hashParams.get('from'), 24, ''),
-      wish: sanitizeText(hashParams.get('m'), 44, DEFAULT_STATE.wish),
+      to: sanitizeText(hashParams.get('to'), 40, ''),
+      from: sanitizeText(hashParams.get('from'), 40, ''),
+      wish: sanitizeText(hashParams.get('m'), 60, DEFAULT_STATE.wish),
       year: sanitizeText(hashParams.get('year'), 8, DEFAULT_STATE.year),
     };
   }
@@ -182,18 +260,18 @@ export function readUrlState() {
   };
 }
 
-export function buildDedicationUrl(slug, preview = false) {
+export function buildDedicationUrl(slug, vista = '') {
   const base = `${window.location.origin}${window.location.pathname}`;
   const clean = encodeURIComponent(String(slug || '').trim().toLowerCase());
-  return `${base}#/${clean}${preview ? '?abrir=1' : ''}`;
+  return `${base}#/${clean}${vista ? `?vista=${encodeURIComponent(vista)}` : ''}`;
 }
 
-export function buildDedicationWhatsAppUrl(dedication, isUnlocked = false) {
-  const url = buildDedicationUrl(dedication.slug, false);
+export function buildDedicationWhatsAppUrl(dedication, isAnticipatedOpen = false) {
+  const url = buildDedicationUrl(dedication.slug);
   const recipient = dedication.recipient_name ? ` ${dedication.recipient_name}` : '';
-  const msg = isUnlocked
-    ? `Feliz Año Nuevo 2027${recipient} ✨ Te dejé una carta especial aquí: ${url}`
-    : `${dedication.pre_greeting || '¡Felices Fiestas!'}${recipient} 🎆 Preparé una dedicatoria para ti en 2027. Mírala ahora y regresa a medianoche para abrir la carta: ${url}`;
+  const msg = isAnticipatedOpen
+    ? `Feliz Año Nuevo anticipado${recipient} ✨ Te dejé una cartita y unos deseos para el 2027: ${url}`
+    : `¡Feliz Año Nuevo anticipado${recipient}! 🎆 Preparé una sorpresa para ti, ábrela aquí: ${url}`;
   return `https://wa.me/?text=${encodeURIComponent(msg)}`;
 }
 
