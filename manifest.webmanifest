@@ -1,0 +1,19 @@
+{
+  "name": "Año Nuevo 2027 · Nocturne AMOLED",
+  "short_name": "Nocturne 2027",
+  "description": "Experiencia futurista AMOLED interactiva de Año Nuevo 2027 con fuegos artificiales, texto de partículas y linternas de deseos.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
