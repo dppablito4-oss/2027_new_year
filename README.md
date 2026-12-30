@@ -32,6 +32,7 @@ GitHub Pages publica los archivos estáticos de `main` mediante `.github/workflo
 1. Aplica `ny2027_dedication_api` para habilitar las funciones de lectura, creación y corazones.
 2. Publica el cliente que usa las funciones y confirma el despliegue en GitHub Actions.
 3. Aplica `ny2027_restrict_table` para retirar los permisos directos de lectura y escritura. Las pestañas con el cliente anterior necesitan recargar la página.
+4. Aplica `ny2027_allow_dedication_rpcs` si la base comparte el control de acceso de la beta de Fontex. Habilita las rutas POST de creación y lectura de dedicatorias a través del control existente.
 
 Para comprobar las funciones y los permisos, ejecuta el archivo completo `tests/dedications.sql` en el SQL Editor. Crea una carta temporal y revierte la transacción al terminar.
 
