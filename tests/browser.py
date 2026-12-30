@@ -166,6 +166,24 @@ class BrowserTests(unittest.TestCase):
         self.page.wait_for_function("document.readyState === 'complete'")
         expect(self.page.locator("#land-hearts-count")).to_have_text("12")
 
+    def test_city_focus(self):
+        self.visit()
+        self.page.click("#btn-world")
+        first = self.page.locator(".world-item").first
+        first.focus()
+        self.page.evaluate("now += 1000")
+        self.page.wait_for_timeout(1200)
+        expect(first).to_be_focused()
+        self.page.keyboard.press("Enter")
+        expect(first).to_have_attribute("aria-pressed", "true")
+
+    def test_reduced_motion(self):
+        self.page.emulate_media(reduced_motion="reduce")
+        self.visit("#/abierta")
+        self.page.locator("#story-letter-section").scroll_into_view_if_needed()
+        expect(self.page.locator("#story-typewriter")).to_have_text("Carta de prueba")
+        expect(self.page.locator("#btn-skip-typing")).to_be_hidden()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

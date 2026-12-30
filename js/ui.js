@@ -54,6 +54,7 @@ export class UIController {
     this.rehearseTargetMs = null;
     this.rehearseLastSec = null;
     this.lastLiveMidnightFired = {};
+    this.midnights = new Map(WORLD_CITIES.map(city => [city.id, this.getTargetMidnightMs(city.tz)]));
     this.lastCreated = null;
 
     this.el = {
@@ -181,7 +182,7 @@ export class UIController {
     this.selectRelationship('novios', true);
     this.syncFromState();
     this.renderWishList();
-    this.renderWorldList();
+    this.buildWorldList();
     this.updateSlugPreview();
     this.updateCountdown();
     this.startCountdownLoop();
@@ -616,7 +617,7 @@ export class UIController {
     clearTimeout(this.letterDelay);
     clearTimeout(this.signatureDelay);
     cancelAnimationFrame(this.ribbonRaf);
-    clearInterval(this.typeTimer);
+    cancelAnimationFrame(this.typeTimer);
     this.typeTimer = null;
     this.storyObservers.forEach((o) => o.disconnect());
     this.storyObservers = [];
@@ -746,25 +747,31 @@ export class UIController {
   }
 
   startCursiveTypewriter(text) {
-    clearInterval(this.typeTimer);
-    let idx = 0;
+    cancelAnimationFrame(this.typeTimer);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !text) {
+      this.finishTypingNow();
+      return;
+    }
     this.el.btnSkipTyping.hidden = false;
     this.el.typewriterCursor.classList.remove('done');
-
-    const totalMs = Math.min(11500, Math.max(2400, text.length * 42));
-    const stepMs = Math.max(24, Math.min(58, totalMs / Math.max(1, text.length)));
-
-    this.typeTimer = setInterval(() => {
-      idx++;
-      this.el.storyTypewriter.textContent = text.slice(0, idx);
-      if (idx >= text.length) {
-        this.finishTypingNow();
+    const duration = Math.min(11500, Math.max(2400, text.length * 42));
+    const start = performance.now();
+    const letters = Array.from(text);
+    let shown = 0;
+    const type = (now) => {
+      const count = Math.floor((now - start) * letters.length / duration);
+      if (count >= letters.length) return this.finishTypingNow();
+      if (count > shown) {
+        this.el.storyTypewriter.append(letters.slice(shown, count).join(''));
+        shown = count;
       }
-    }, stepMs);
+      this.typeTimer = requestAnimationFrame(type);
+    };
+    this.typeTimer = requestAnimationFrame(type);
   }
 
   finishTypingNow() {
-    clearInterval(this.typeTimer);
+    cancelAnimationFrame(this.typeTimer);
     this.typeTimer = null;
     this.el.storyTypewriter.textContent = this.fullLetterText;
     this.el.typewriterCursor.classList.add('done');
@@ -879,7 +886,7 @@ export class UIController {
     this.el.dedicationPreMeta.textContent = `Espera al 1 de enero para ver la sorpresa de ${dedication.sender_name}`;
     this.el.dedicationPreCta.hidden = false;
     this.setNeonViewClass(true);
-    this.updateCountdown();
+    this.tickCountdown();
   }
 
   showNotFound(slug) {
@@ -1133,11 +1140,11 @@ export class UIController {
     this.exitStoryMode();
     this.closeAllDrawers();
     this.hideAllOverlays();
-    this.rehearseTargetMs = Date.now() + 10600;
+    this.rehearseTargetMs = Date.now() + 10000;
     this.rehearseLastSec = null;
     document.body.classList.add('rehearsing');
     this.cb.onStartRehearsal();
-    this.updateCountdown();
+    this.tickCountdown();
   }
 
   cancelRehearsal() {
@@ -1159,7 +1166,7 @@ export class UIController {
 
   formatCompact(ms) {
     if (ms <= 0) return '2027';
-    const total = Math.floor(ms / 1000);
+    const total = Math.ceil(ms / 1000);
     const d = Math.floor(total / 86400);
     const h = Math.floor((total % 86400) / 3600);
     const m = Math.floor((total % 3600) / 60);
@@ -1170,7 +1177,7 @@ export class UIController {
 
   formatNeon(ms) {
     if (ms <= 0) return '2027';
-    const total = Math.max(0, Math.floor(ms / 1000));
+    const total = Math.ceil(ms / 1000);
     const d = Math.floor(total / 86400);
     const h = Math.floor((total % 86400) / 3600);
     const m = Math.floor((total % 3600) / 60);
@@ -1180,6 +1187,7 @@ export class UIController {
   }
 
   updateCountdown() {
+    if (this.activeDrawer === 'world') this.renderWorldList();
     const city = WORLD_CITIES.find((c) => c.id === this.state.cityId) || WORLD_CITIES[4];
 
     if (this.rehearseTargetMs) {
@@ -1198,7 +1206,7 @@ export class UIController {
       return;
     }
 
-    const diffCity = this.getTargetMidnightMs(city.tz) - Date.now();
+    const diffCity = this.midnights.get(city.id) - Date.now();
     const diffPeru = new Date(PERU_2027_ISO).getTime() - Date.now();
 
     // Update Story countdown if in anticipated mode
@@ -1241,27 +1249,19 @@ export class UIController {
       this.el.neonTimer.textContent = this.formatNeon(diffCity);
     }
 
-    if (this.activeDrawer === 'world') this.renderWorldList();
   }
 
-  renderWorldList() {
-    const now = Date.now();
-    let arrivedCount = 0;
-    this.el.worldList.innerHTML = '';
-    WORLD_CITIES.forEach((city) => {
-      const diff = this.getTargetMidnightMs(city.tz) - now;
-      const arrived = diff <= 0;
-      if (arrived) arrivedCount++;
+  buildWorldList() {
+    this.worldRows = WORLD_CITIES.map((city) => {
       const li = document.createElement('li');
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `world-item${city.id === this.state.cityId ? ' is-selected' : ''}`;
+      btn.className = 'world-item';
       btn.addEventListener('click', () => {
         this.cb.onSelectCity(city.id);
         this.state = this.cb.getState();
         this.syncFromState();
         this.updateCountdown();
-        this.renderWorldList();
       });
       const info = document.createElement('div');
       info.className = 'world-city-info';
@@ -1269,11 +1269,26 @@ export class UIController {
       const tz = document.createElement('span'); tz.className = 'world-city-tz'; tz.textContent = city.tz.replace('_', ' ');
       info.append(name, tz);
       const status = document.createElement('span');
-      status.className = `world-city-status${arrived ? ' is-arrived' : ''}`;
-      status.textContent = arrived ? '2027' : this.formatCompact(diff);
+      status.className = 'world-city-status';
       btn.append(info, status);
       li.appendChild(btn);
       this.el.worldList.appendChild(li);
+      return { city, btn, status };
+    });
+  }
+
+  renderWorldList() {
+    const now = Date.now();
+    let arrivedCount = 0;
+    this.worldRows.forEach(({ city, btn, status }) => {
+      const diff = this.midnights.get(city.id) - now;
+      const arrived = diff <= 0;
+      if (arrived) arrivedCount++;
+      const selected = city.id === this.state.cityId;
+      btn.classList.toggle('is-selected', selected);
+      btn.setAttribute('aria-pressed', String(selected));
+      status.classList.toggle('is-arrived', arrived);
+      status.textContent = this.formatCompact(diff);
     });
     const pct = Math.round((arrivedCount / WORLD_CITIES.length) * 100);
     this.el.worldProgressPct.textContent = `${pct}%`;
@@ -1282,6 +1297,17 @@ export class UIController {
   }
 
   startCountdownLoop() {
-    setInterval(() => this.updateCountdown(), 180);
+    const tick = () => {
+      clearTimeout(this.countdownTimer);
+      if (document.hidden) return;
+      this.updateCountdown();
+      // Align with the next displayed second, even after background throttling.
+      const offset = this.activeDedication?.locked ? this.serverOffset : 0;
+      const clock = this.rehearseTargetMs ? Date.now() - this.rehearseTargetMs : Date.now() + offset;
+      this.countdownTimer = setTimeout(tick, 1005 - ((clock % 1000 + 1000) % 1000));
+    };
+    this.tickCountdown = tick;
+    document.addEventListener('visibilitychange', tick);
+    tick();
   }
 }
