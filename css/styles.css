@@ -199,8 +199,7 @@ body.zen-mode.zen-peek .zen-exit-pill { visibility: visible; opacity: 1; pointer
   border: 0.18rem solid #FFFFFF;
   border-radius: 1.9rem;
   background: rgba(0, 0, 0, 0.44);
-  backdrop-filter: blur(10px) saturate(180%);
-  -webkit-backdrop-filter: blur(10px) saturate(180%);
+
   color: #FFFFFF;
   font-family: var(--font-ui);
   font-weight: 600;
@@ -208,7 +207,7 @@ body.zen-mode.zen-peek .zen-exit-pill { visibility: visible; opacity: 1; pointer
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.03em;
   white-space: nowrap;
-  animation: neon-pulsate-box 1.9s ease-in-out infinite alternate;
+  animation: neon-pulsate 1.9s ease-in-out infinite alternate;
   box-shadow:
     0 0 0.2rem #fff,
     0 0 1.4rem var(--neon-a),
@@ -221,48 +220,10 @@ body.zen-mode.zen-peek .zen-exit-pill { visibility: visible; opacity: 1; pointer
 }
 .neon-timer.is-live { font-size: clamp(2.8rem, 9vw, 6.2rem); letter-spacing: 0.08em; }
 
+/* Composite the glow as one layer instead of repainting blurred shadows. */
 @keyframes neon-pulsate {
-  0% {
-    text-shadow:
-      0 0 3px #fff,
-      0 0 10px #fff,
-      0 0 26px var(--neon-a),
-      0 0 58px var(--neon-a),
-      0 0 90px var(--neon-a);
-  }
-  100% {
-    text-shadow:
-      0 0 6px #fff,
-      0 0 16px #fff,
-      0 0 38px var(--neon-b),
-      0 0 74px var(--neon-b),
-      0 0 116px var(--neon-b);
-  }
-}
-
-@keyframes neon-pulsate-box {
-  0% {
-    box-shadow:
-      0 0 0.16rem #fff,
-      0 0 1.1rem var(--neon-a),
-      0 0 2.0rem var(--neon-a),
-      inset 0 0 0.9rem var(--neon-a);
-    text-shadow:
-      0 0 4px #fff,
-      0 0 22px var(--neon-a),
-      0 0 46px var(--neon-a);
-  }
-  100% {
-    box-shadow:
-      0 0 0.22rem #fff,
-      0 0 1.6rem var(--neon-a),
-      0 0 2.8rem var(--neon-b),
-      inset 0 0 1.35rem var(--neon-b);
-    text-shadow:
-      0 0 6px #fff,
-      0 0 30px var(--neon-b),
-      0 0 64px var(--neon-b);
-  }
+  from { opacity: 0.87; }
+  to { opacity: 1; }
 }
 
 .dedication-pre-cta {

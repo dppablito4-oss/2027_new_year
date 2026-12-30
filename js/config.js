@@ -283,7 +283,8 @@ export function buildDedicationWhatsAppUrl(dedication, isAnticipatedOpen = false
 
 export function detectDeviceTier(width = window.innerWidth) {
   const isMobile = width < 768;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // The sky and effects buffers are already rendered at CSS pixel resolution.
+  const dpr = 1;
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return {
     isMobile,

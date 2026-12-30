@@ -20,7 +20,7 @@ export class WaterReflection {
 
     // 1. Subtle crisp mirror of skyline & promenade
     const maxMirrorH = Math.min(waterH, horizonY * 0.72);
-    const step = 4;
+    const step = Math.ceil(maxMirrorH / (strips * 2));
     for (let dy = 0; dy < maxMirrorH; dy += step) {
       const p = dy / maxMirrorH;
       const srcY = horizonY - 1 - dy * 1.15;

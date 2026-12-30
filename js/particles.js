@@ -73,6 +73,20 @@ export class PyroEngine {
       return k;
     });
 
+    // Reuse one small glow texture per color for the sky and the horizon.
+    this.glows = FW_COLORS.map(rgb => {
+      const sprite = document.createElement('canvas');
+      sprite.width = sprite.height = 96;
+      const ctx = sprite.getContext('2d');
+      const gradient = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
+      gradient.addColorStop(0, `rgb(${rgb.join(',')})`);
+      gradient.addColorStop(1, `rgba(${rgb.join(',')},0)`);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 96, 96);
+      return sprite;
+    });
+    this.filaments = new Map();
+
     this.fogSprite = (() => {
       const k = document.createElement('canvas');
       k.width = 64;
@@ -124,7 +138,7 @@ export class PyroEngine {
     this.chain.forEach((k) => {
       k.c.width = Math.max(1, Math.ceil(this.width / k.q));
       k.c.height = Math.max(1, Math.ceil(this.horizonY / k.q));
-      k.x.imageSmoothingQuality = 'high';
+      k.x.imageSmoothingQuality = 'low';
     });
   }
 
@@ -162,8 +176,8 @@ export class PyroEngine {
   }
 
   addFlash(x, y, cIdx, p = 1) {
-    const rgb = FW_COLORS[cIdx] || FW_COLORS[0];
-    this.flashes.push({ x, y, rgb, p, age: 0, v: 0 });
+    const glow = this.glows[cIdx] || this.glows[0];
+    this.flashes.push({ x, y, glow, p, age: 0, v: 0 });
     if (this.flashes.length > 9) this.flashes.shift();
   }
 
@@ -618,10 +632,11 @@ export class PyroEngine {
     }
 
     // Batched additive filament buckets
-    const buckets = {};
+    const buckets = this.filaments;
     const seg = (x1, y1, x2, y2, col, al, w) => {
       const k = col * 100 + Math.min(ALPHA_BUCKETS - 1, Math.floor(al * ALPHA_BUCKETS)) * 10 + (w > 1.7 ? 1 : 0);
-      (buckets[k] || (buckets[k] = [])).push(x1 + parallaxX, y1, x2 + parallaxX, y2);
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k).push(x1 + parallaxX, y1, x2 + parallaxX, y2);
     };
 
     // Rockets rising
@@ -744,9 +759,8 @@ export class PyroEngine {
     // Stroke all filament buckets in minimal draw calls
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'lighter';
-    for (const key in buckets) {
-      const b = buckets[key];
-      const kk = Number(key);
+    for (const [kk, b] of buckets) {
+      if (!b.length) continue;
       const rgb = FW_COLORS[Math.floor(kk / 100)];
       const alpha = ((Math.floor(kk / 10) % 10) + 1) / ALPHA_BUCKETS;
       c.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha.toFixed(2)})`;
@@ -757,6 +771,7 @@ export class PyroEngine {
         c.lineTo(b[i + 2], b[i + 3]);
       }
       c.stroke();
+      b.length = 0;
     }
 
     // Draw Charge Nova vortex ring on hold
@@ -801,11 +816,9 @@ export class PyroEngine {
     for (let i = 0; i < this.flashes.length; i++) {
       const f = this.flashes[i];
       const hr = 240 * this.scaleFactor();
-      const hg = c.createRadialGradient(f.x + parallaxX, f.y, 0, f.x + parallaxX, f.y, hr);
-      hg.addColorStop(0, `rgba(${f.rgb[0]},${f.rgb[1]},${f.rgb[2]},${(0.16 * f.v).toFixed(3)})`);
-      hg.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = hg;
-      c.fillRect(f.x + parallaxX - hr, f.y - hr, hr * 2, hr * 2);
+      if (f.v < 0.03) continue;
+      c.globalAlpha = Math.min(1, bloomMix * 0.16 * f.v);
+      c.drawImage(f.glow, f.x + parallaxX - hr, f.y - hr, hr * 2, hr * 2);
     }
 
     // Floating holographic wish lanterns

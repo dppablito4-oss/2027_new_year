@@ -32,11 +32,13 @@ export class SkylineRenderer {
   }
 
   setPalette(palette) {
+    if (this.palette === palette) return;
     this.palette = palette;
     this.buildScene();
   }
 
   setHorizon(horizonId) {
+    if (this.horizonId === horizonId) return;
     this.horizonId = horizonId;
     this.buildScene();
   }
@@ -359,11 +361,9 @@ export class SkylineRenderer {
       for (let i = 0; i < flashes.length; i++) {
         const f = flashes[i];
         const r = this.width * 0.42 + 120;
-        const grad = ctx.createRadialGradient(f.x + parallaxX * 0.6, this.horizonY, 0, f.x + parallaxX * 0.6, this.horizonY, r);
-        grad.addColorStop(0, `rgba(${f.rgb[0]}, ${f.rgb[1]}, ${f.rgb[2]}, ${(0.18 * f.v).toFixed(3)})`);
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, Math.max(0, this.horizonY - r * 0.6), this.width, r * 0.6 + 6);
+        if (f.v < 0.03) continue;
+        ctx.globalAlpha = Math.min(1, 0.18 * f.v);
+        ctx.drawImage(f.glow, f.x + parallaxX * 0.6 - r, this.horizonY - r, r * 2, r * 2);
       }
       ctx.restore();
     }

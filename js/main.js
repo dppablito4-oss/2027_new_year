@@ -60,7 +60,7 @@ class NocturneApp {
     this.fps = 60;
     this.fpsAccum = 0;
     this.fpsFrames = 0;
-    this.slowFrames = 0;
+    this.slowSamples = 0;
 
     this.ui = new UIController({
       getState: () => ({ ...this.state }),
@@ -476,13 +476,16 @@ class NocturneApp {
 
     this.fpsAccum += rawDt; this.fpsFrames++;
     if (this.fpsAccum >= 0.45) {
-      this.fps = this.fpsFrames / this.fpsAccum; this.fpsAccum = 0; this.fpsFrames = 0;
-    }
-
-    this.slowFrames = dt > 0.045 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 1);
-    if (this.slowFrames > 90 && this.pyro.maxSparks > 1100 && this.time > 3) {
-      this.pyro.maxSparks = Math.max(1000, Math.round(this.pyro.maxSparks * 0.78));
-      this.slowFrames = 0;
+      this.fps = this.fpsFrames / this.fpsAccum;
+      this.fpsAccum = 0;
+      this.fpsFrames = 0;
+      this.ui.updateCodePhase(this.codePhase, this.fps, this.pyro.getParticleCount());
+      this.slowSamples = this.fps < 40 ? this.slowSamples + 1 : 0;
+      if (this.slowSamples >= 2) {
+        this.pyro.maxSparks = Math.max(700, Math.round(this.pyro.maxSparks * 0.75));
+        this.tier.stripHeight = Math.max(6, this.tier.stripHeight - 3);
+        this.slowSamples = 0;
+      }
     }
 
     this.parallaxCurrent += (this.parallaxTarget - this.parallaxCurrent) * dt * 4.2;
@@ -502,13 +505,10 @@ class NocturneApp {
     sctx.drawImage(this.pyro.getFxCanvas(), 0, 0);
 
     const ctx = this.ctx;
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, this.width, this.height);
     ctx.drawImage(this.skyCanvas, 0, 0, this.width, this.horizonY);
 
     this.reflection.draw(ctx, this.skyCanvas, this.pyro.getBloomCanvas(), this.width, this.height, this.horizonY, this.time, this.tier.stripHeight, this.tier.reducedMotion);
 
-    this.ui.updateCodePhase(this.codePhase, this.fps, this.pyro.getParticleCount());
     requestAnimationFrame((t) => this.loop(t));
   }
 }
