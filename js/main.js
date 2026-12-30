@@ -1,14 +1,19 @@
 /**
  * Nocturne 2027 — Main Application Orchestrator.
- * Drives the pure AMOLED #000000 canvas, celebrate(t) choreography,
- * interactive gestures, auto finale, and module wiring.
+ * Default: La Previa (Giant Neon Countdown + Cinema Fireworks on pure #000000 AMOLED).
+ * Shared Link (#to/#from/#m): Pure black Envelope ("Encender la mecha") -> Sky-writing show.
  */
 
 import { PALETTES, readUrlState, detectDeviceTier } from './config.js';
 import { SoundEngine } from './audio.js';
 import { SkylineRenderer } from './skyline.js';
-import { PyroEngine } from './particles.js';
-import { GlitterTextEngine } from './glitterText.js';
+import {
+  PyroEngine,
+  C_GOLD,
+  C_WHITE,
+  C_RED,
+  C_PINK,
+} from './particles.js';
 import { WaterReflection } from './reflection.js';
 import { UIController } from './ui.js';
 
@@ -17,7 +22,7 @@ class NocturneApp {
     this.canvas = document.getElementById('stage-canvas');
     this.ctx = this.canvas.getContext('2d', { alpha: false });
 
-    // Offscreen upper-sky canvas fed directly into WaterReflection
+    // Offscreen sky composite buffer fed into WaterReflection
     this.skyCanvas = document.createElement('canvas');
     this.skyCtx = this.skyCanvas.getContext('2d');
 
@@ -29,80 +34,77 @@ class NocturneApp {
 
     this.sound = new SoundEngine();
     this.skyline = new SkylineRenderer();
-    this.pyro = new PyroEngine(this.tier.maxParticles);
-    this.glitter = new GlitterTextEngine(this.tier.textMaxParticles, this.tier.textStride);
+    this.pyro = new PyroEngine(this.tier.maxSparks);
     this.reflection = new WaterReflection();
+
+    this.pyro.onSoundLaunch = (panNorm) => this.sound.playLaunch(panNorm);
+    this.pyro.onSoundBurst = (kind, panNorm, intensity) => {
+      this.sound.playBurst(kind, panNorm, intensity);
+      this.skyline.triggerFlash(intensity * 0.7);
+    };
+    this.pyro.onSoundChime = (intensity) => this.sound.playGlitterChime(intensity);
 
     this.pointer = { x: 0, y: 0, active: false };
     this.parallaxTarget = 0;
     this.parallaxCurrent = 0;
 
-    // Hold-to-charge Supernova state
     this.holdTimer = null;
     this.holding = false;
     this.chargeStart = 0;
     this.chargePos = { x: 0, y: 0 };
 
-    // Auto finale & intro timeline (celebrate(t))
-    this.autoFinale = false;
-    this.autoTimer = 0;
-    this.introActive = true;
-    this.introT = 0;
-    this.introStage = 0;
-    this.codePhase = 'launch';
+    this.neonView = true;
+    this.clockSpin = 0;
+    this.codePhase = 'fireworks';
+    this.hintTimer = null;
 
     this.time = 0;
     this.lastFrame = performance.now();
     this.fps = 60;
     this.fpsAccum = 0;
     this.fpsFrames = 0;
-    this.hintTimer = null;
+    this.slowFrames = 0;
 
     this.ui = new UIController({
       getState: () => ({ ...this.state }),
       getCanvas: () => this.canvas,
       onToggleAudio: () => this.sound.toggle(),
-      onReplay: () => this.startIntroShow(),
-      onToggleAuto: () => {
-        this.autoFinale = !this.autoFinale;
-        this.autoTimer = 0.25;
-        return this.autoFinale;
+      onEnableAudio: () => this.sound.setEnabled(true),
+      onSetNeonView: (enabled) => this.setNeonView(enabled),
+      onUpdateTextState: (patch) => {
+        Object.assign(this.state, patch);
       },
-      onApplyText: ({ wish, year, to }) => {
-        this.state.wish = wish;
-        this.state.year = year;
-        this.state.to = to;
-        this.introActive = false;
-        this.glitter.showMessage(this.state, this.getPalette(), 'morph');
-        this.pyro.launchRocket({
-          x: this.width * (0.28 + Math.random() * 0.44),
-          startY: this.horizonY,
-          targetY: this.horizonY * (0.2 + Math.random() * 0.16),
-          palette: this.getPalette(),
-          burstType: 'doubleRing',
-          intensity: 0.95,
-          onExplode: (bx, by, type, inten) => this.handleExplode(bx, by, type, inten),
-        });
+      onLaunchSkyWrite: (patch) => {
+        Object.assign(this.state, patch);
+        this.runWishShow(this.state, false);
+      },
+      onLightFuse: () => {
+        this.runWishShow(this.state, true);
+      },
+      onPreviewEnvelope: () => {
+        this.pyro.stopShow();
+        this.pyro.clearWords();
+        this.pyro.setLively(0.42);
       },
       onSelectTheme: (themeId) => {
         this.state.theme = themeId;
         const pal = this.getPalette();
         this.skyline.setPalette(pal);
-        this.glitter.updateColors(pal);
-        this.fireSalvo(2);
+        this.pyro.setPaletteColors(pal.fwPalette);
+        this.pyro.salvo(3);
       },
       onSelectHorizon: (horizonId) => {
         this.state.horizon = horizonId;
         this.skyline.setHorizon(horizonId);
-        this.fireSalvo(1);
+        this.pyro.salvo(2);
       },
       onSelectCity: (cityId) => {
         this.state.cityId = cityId;
       },
       onReleaseWish: (wish, immediate) => {
         const pal = this.getPalette();
-        const lx = this.width * (0.18 + Math.random() * 0.64);
-        const ly = immediate ? this.horizonY - 12 : this.horizonY * (0.18 + Math.random() * 0.26);
+        const lx = this.width * (0.16 + Math.random() * 0.68);
+        const ly = immediate ? this.horizonY - 12 : this.horizonY * (0.16 + Math.random() * 0.28);
         this.pyro.addLantern({
           id: wish.id,
           text: wish.text,
@@ -114,18 +116,62 @@ class NocturneApp {
         });
         if (immediate) {
           this.sound.playGlitterChime(0.8);
-          this.pyro.spawnBurst(lx, this.horizonY * 0.3, pal, 'willow', 0.65);
+          this.pyro.spawnInstantBurst(lx, this.horizonY * 0.3, 'willow', C_GOLD, 0.72);
         }
       },
       onDeleteWish: (id) => this.pyro.removeLantern(id),
-      onQuickBurst: () => this.fireSalvo(3),
-      onQuickNova: () => this.launchSupernova(this.width * 0.5, this.horizonY * 0.34),
-      onMidnightReached: (city) => {
-        this.autoFinale = true;
-        this.ui.setAutoPressed(true);
+      onQuickSalvo: () => this.pyro.salvo(7),
+      onQuickShape: (kind) => {
+        const x = this.width * (0.28 + Math.random() * 0.44);
+        const y = this.horizonY * (0.26 + Math.random() * 0.16);
+        this.pyro.launch(x, y, kind, kind === 'heart' ? C_RED : null, 0, null, 1.08);
+      },
+      onStartRehearsal: () => {
+        this.setNeonView(false);
+        this.pyro.stopShow();
+        this.pyro.clearWords();
+        this.pyro.setAvoidCenter(false);
+        this.pyro.setLively(0);
+        this.clockSpin = 1;
+        this.codePhase = 'launch';
+      },
+      onCountdownSecond: (sec) => {
+        this.sound.playCountdownTick(sec);
+        this.pyro.clearWords();
+        const col = sec <= 3 ? C_RED : sec % 2 ? C_GOLD : C_WHITE;
+        this.pyro.writeText(String(sec), col, 0.46, 0, true);
+        this.clockSpin = Math.max(0.08, sec / 10);
+      },
+      onMidnightFinale: (city, isRehearsal) => {
+        this.clockSpin = 0;
+        this.codePhase = 'skywrite';
         this.sound.playMidnightBell();
-        this.startIntroShow();
-        this.ui.showToast(`¡Feliz Año Nuevo 2027 en ${city.name}!`);
+        this.pyro.clearWords();
+        this.pyro.setAvoidCenter(false);
+        this.pyro.setLively(2.2);
+        this.pyro.salvo(9);
+
+        const pal = this.getPalette();
+        const list = [
+          { salvo: 9, wait: 0.75 },
+          { words: this.state.year || '2027', c: pal.yearColorIdx, hold: 3.4 },
+          { salvo: 7, wait: 1.3 },
+          { words: this.state.wish || 'Happy New Year', c: pal.wishColorIdx, hold: 3.4 },
+        ];
+        if (this.state.to) list.push({ words: this.state.to, c: C_PINK, hold: 2.6 });
+        list.push({ salvo: 9, wait: 2.2 });
+
+        this.pyro.playShow(list, {
+          loop: false,
+          onEnd: () => {
+            this.pyro.setLively(1.1);
+            this.codePhase = 'fireworks';
+            if (isRehearsal) {
+              this.setNeonView(true);
+            }
+          },
+        });
+        this.ui.showToast(`¡Feliz Año Nuevo ${this.state.year || '2027'} en ${city.name}!`);
       },
     });
 
@@ -133,7 +179,7 @@ class NocturneApp {
   }
 
   getPalette() {
-    return PALETTES[this.state.theme] || PALETTES.champagne;
+    return PALETTES[this.state.theme] || PALETTES.neon;
   }
 
   async boot() {
@@ -143,9 +189,70 @@ class NocturneApp {
     this.resize();
     this.seedSavedWishes();
     this.bindEvents();
-    this.startIntroShow();
+
+    const pal = this.getPalette();
+    this.pyro.setPaletteColors(pal.fwPalette);
+
+    if (this.state.isSharedEnvelope) {
+      // Shared wish link (#to/#from/#m): show pure AMOLED "Encender la mecha" envelope!
+      this.setNeonView(false);
+      this.pyro.setLively(0.45);
+      this.ui.showEnvelope(this.state);
+    } else {
+      // Default: La Previa (Giant Neon Countdown + Cinema Fireworks)
+      this.setNeonView(true);
+      this.pyro.salvo(5); // Immediate celebratory opening burst on arrival!
+      this.showTransientHint();
+    }
+
     this.lastFrame = performance.now();
     requestAnimationFrame((t) => this.loop(t));
+  }
+
+  setNeonView(enabled) {
+    this.neonView = Boolean(enabled);
+    this.ui.setNeonViewClass(this.neonView);
+    this.pyro.setAvoidCenter(this.neonView);
+    if (this.neonView) {
+      this.pyro.stopShow();
+      this.pyro.clearWords();
+      this.pyro.setLively(1.15);
+      this.codePhase = 'fireworks';
+    }
+  }
+
+  runWishShow(data, showAnswersOnEnd = false) {
+    this.setNeonView(false);
+    this.ui.setAnswersVisible(false);
+    this.pyro.stopShow();
+    this.pyro.clearWords();
+    this.pyro.setAvoidCenter(false);
+    this.pyro.setLively(1.0);
+    this.codePhase = 'skywrite';
+
+    const pal = this.getPalette();
+    const list = [];
+    if (data.to) list.push({ words: data.to, c: C_GOLD, hold: 1.9 });
+    list.push({ words: data.wish || 'Happy New Year', c: pal.wishColorIdx, hold: 2.8 });
+    list.push({ words: data.year || '2027', c: pal.yearColorIdx, hold: 2.1 });
+    if (data.from) list.push({ words: data.from, c: C_PINK, hold: 2.0 });
+    list.push({ salvo: 7, wait: 2.6 });
+
+    this.pyro.playShow(list, {
+      loop: !showAnswersOnEnd,
+      onEnd: () => {
+        if (showAnswersOnEnd) {
+          this.ui.setAnswersVisible(true);
+          this.pyro.playShow([{ salvo: 5, wait: 2.8 }, { words: data.year || '2027', c: pal.yearColorIdx, hold: 3.0 }], { loop: true });
+        }
+      },
+    });
+  }
+
+  showTransientHint() {
+    clearTimeout(this.hintTimer);
+    this.ui.setHintVisible(true);
+    this.hintTimer = setTimeout(() => this.ui.setHintVisible(false), 5000);
   }
 
   seedSavedWishes() {
@@ -169,187 +276,37 @@ class NocturneApp {
     this.width = window.innerWidth;
     this.height = window.innerHeight;
     const isMobile = this.width < 768;
-    this.horizonY = Math.round(this.height * (isMobile ? 0.68 : 0.74));
+    this.horizonY = Math.round(this.height * (isMobile ? 0.70 : 0.74));
 
     const dpr = this.tier.dpr;
     this.canvas.width = Math.max(1, Math.floor(this.width * dpr));
     this.canvas.height = Math.max(1, Math.floor(this.height * dpr));
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Offscreen sky canvas in CSS pixels for super crisp & fast water reflection slices
     this.skyCanvas.width = Math.max(1, Math.floor(this.width));
     this.skyCanvas.height = Math.max(1, Math.floor(this.horizonY));
 
-    this.pyro.setMaxParticles(this.tier.maxParticles);
+    this.pyro.configure(this.width, this.height, this.horizonY, this.tier.maxSparks, this.tier.reducedMotion);
     this.skyline.resize(this.width, this.height, this.horizonY, this.state.horizon, this.getPalette(), this.tier.starCount);
-    this.glitter.configure(this.width, this.height, this.horizonY, this.tier.textMaxParticles, this.tier.textStride);
-
-    if (!this.introActive && this.glitter.mode === 'message') {
-      this.glitter.showMessage(this.state, this.getPalette(), 'instant');
-    }
-  }
-
-  startIntroShow() {
-    this.ui.setHintVisible(false);
-    clearTimeout(this.hintTimer);
-
-    if (this.tier.reducedMotion) {
-      this.introActive = false;
-      this.codePhase = 'idle';
-      this.glitter.showMessage(this.state, this.getPalette(), 'instant');
-      this.ui.setHintVisible(true);
-      this.hintTimer = setTimeout(() => this.ui.setHintVisible(false), 4500);
-      return;
-    }
-
-    this.introActive = true;
-    this.introT = 0;
-    this.introStage = 0;
-    this.codePhase = 'launch';
-    this.glitter.clear();
-  }
-
-  stepIntro(dt) {
-    if (!this.introActive) return;
-    this.introT += dt;
-    const t = this.introT;
-    const pal = this.getPalette();
-
-    // Stage 0 -> 1: Digit "3" + rising rocket
-    if (this.introStage === 0 && t >= 0.08) {
-      this.introStage = 1;
-      this.codePhase = 'launch';
-      this.glitter.showDigit('3', pal.year);
-      this.sound.playCountdownTick(3);
-      this.pyro.launchRocket({
-        x: this.width * 0.5,
-        startY: this.horizonY,
-        targetY: this.horizonY * 0.62,
-        palette: pal,
-        burstType: 'chrysanthemum',
-        intensity: 0.65,
-        onExplode: (bx, by, type, inten) => this.handleExplode(bx, by, type, inten),
-      });
-    }
-
-    // Stage 1 -> 2: Digit "2" + center gold plume rocket
-    if (this.introStage === 1 && t >= 1.0) {
-      this.introStage = 2;
-      this.glitter.showDigit('2', pal.year);
-      this.sound.playCountdownTick(2);
-      this.sound.playLaunch(0);
-      this.pyro.launchRocket({
-        x: this.width * 0.5,
-        startY: this.horizonY,
-        targetY: this.horizonY * 0.54,
-        palette: pal,
-        burstType: 'chrysanthemum',
-        intensity: 0.72,
-        onExplode: (bx, by, type, inten) => this.handleExplode(bx, by, type, inten),
-      });
-    }
-
-    // Stage 2 -> 3: Digit "1" + tall hero launch
-    if (this.introStage === 2 && t >= 1.9) {
-      this.introStage = 3;
-      this.glitter.showDigit('1', pal.year);
-      this.sound.playCountdownTick(1);
-      this.sound.playLaunch(0);
-      this.pyro.launchRocket({
-        x: this.width * 0.5,
-        startY: this.horizonY,
-        targetY: this.horizonY * 0.42,
-        palette: pal,
-        burstType: 'supernova',
-        intensity: 1.05,
-        onExplode: (bx, by, type, inten) => this.handleExplode(bx, by, type, inten),
-      });
-    }
-
-    // Stage 3 -> 4: Giant firework burst + swirling stardust cloud (honors Screenshot 2 & 3)
-    if (this.introStage === 3 && t >= 2.85) {
-      this.introStage = 4;
-      this.codePhase = 'fireworks';
-      this.glitter.scatterCloud(pal);
-      this.pyro.spawnBurst(this.width * 0.5, this.horizonY * 0.42, pal, 'supernova', 1.15);
-      this.skyline.triggerFlash(0.5, 1.0);
-      this.sound.playBurst('supernova', 0, 1.1);
-    }
-
-    // Stage 4 -> 5: Coalesce into shimmering "Happy New Year 2027" (Screenshot 4)
-    if (this.introStage === 4 && t >= 3.8) {
-      this.introStage = 5;
-      this.codePhase = 'morph';
-      this.glitter.showMessage(this.state, pal, 'morph');
-      this.sound.playGlitterChime(1.0);
-      // Flanking accent bursts framing the clock spire and right horizon
-      this.pyro.spawnBurst(this.width * 0.14, this.horizonY * 0.52, { ...pal, sparks: ['#34F5C5', '#5CE6FF', '#FFF6EF'] }, 'doubleRing', 0.78);
-      this.pyro.spawnBurst(this.width * 0.88, this.horizonY * 0.34, { ...pal, sparks: ['#FFCF68', '#FF9F4A', '#FFF6EF'] }, 'chrysanthemum', 0.8);
-      this.skyline.triggerFlash(0.14, 0.5);
-    }
-
-    // Finish intro choreography cleanly
-    if (this.introStage === 5 && t >= 5.3) {
-      this.introActive = false;
-      this.codePhase = 'idle';
-      this.ui.setHintVisible(true);
-      this.hintTimer = setTimeout(() => this.ui.setHintVisible(false), 5200);
-    }
-  }
-
-  handleExplode(x, y, type, intensity) {
-    const pan = (x / Math.max(1, this.width)) * 2 - 1;
-    this.sound.playBurst(type, pan, intensity);
-    this.skyline.triggerFlash(x / Math.max(1, this.width), intensity * 0.8);
-  }
-
-  fireSalvo(count = 2) {
-    const pal = this.getPalette();
-    for (let i = 0; i < count; i++) {
-      const x = this.width * (0.14 + Math.random() * 0.72);
-      const targetY = this.horizonY * (0.18 + Math.random() * 0.32);
-      const pan = (x / Math.max(1, this.width)) * 2 - 1;
-      setTimeout(() => {
-        this.sound.playLaunch(pan);
-        this.pyro.launchRocket({
-          x,
-          startY: this.horizonY,
-          targetY,
-          palette: pal,
-          intensity: 0.85 + Math.random() * 0.3,
-          onExplode: (bx, by, type, inten) => this.handleExplode(bx, by, type, inten),
-        });
-      }, i * 160);
-    }
-  }
-
-  launchSupernova(x, y) {
-    const pal = this.getPalette();
-    this.pyro.spawnBurst(x, y, pal, 'supernova', 1.25);
-    this.handleExplode(x, y, 'supernova', 1.25);
-    this.skyline.triggerFlash(x / Math.max(1, this.width), 1.0);
   }
 
   bindEvents() {
-    let resizeRaf = null;
+    let resizeTimer = null;
     window.addEventListener('resize', () => {
-      clearTimeout(resizeRaf);
-      resizeRaf = setTimeout(() => this.resize(), 120);
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => this.resize(), 120);
     });
 
     document.addEventListener('visibilitychange', () => {
       this.lastFrame = performance.now();
     });
 
-    // Pointer interactions on canvas only
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       this.ui.setHintVisible(false);
 
       const x = e.clientX;
       const y = e.clientY;
-
-      // Check Wish Lantern tap first
       const lantern = this.pyro.hitTestLantern(x, y);
       if (lantern) {
         this.ui.showWishPopover(lantern);
@@ -375,9 +332,7 @@ class NocturneApp {
       this.pointer.x = e.clientX;
       this.pointer.y = e.clientY;
       this.parallaxTarget = ((e.clientX / Math.max(1, this.width)) - 0.5) * -18;
-      if (this.holding) {
-        this.chargePos = { x: e.clientX, y: e.clientY };
-      }
+      if (this.holding) this.chargePos = { x: e.clientX, y: e.clientY };
     }, { passive: true });
 
     window.addEventListener('pointerup', (e) => {
@@ -385,30 +340,22 @@ class NocturneApp {
       this.pointer.active = false;
 
       if (this.holding) {
-        const heldMs = performance.now() - this.chargeStart;
-        const power = Math.min(1, heldMs / 1100);
+        const power = Math.min(1, (performance.now() - this.chargeStart) / 1000);
         this.holding = false;
         this.pyro.setCharge(null);
         this.sound.stopCharge();
-        this.pyro.spawnBurst(this.chargePos.x, Math.min(this.horizonY - 24, this.chargePos.y), this.getPalette(), 'supernova', 0.9 + power * 0.65);
-        this.handleExplode(this.chargePos.x, this.chargePos.y, 'supernova', 0.9 + power * 0.6);
+        this.pyro.spawnInstantBurst(
+          this.chargePos.x,
+          Math.min(this.horizonY - 26, this.chargePos.y),
+          'supernova',
+          null,
+          0.95 + power * 0.55
+        );
         return;
       }
 
-      // Single quick tap on canvas -> launch rocket to tapped spot
-      if (e.target === this.canvas && e.clientY < this.horizonY + 20) {
-        const x = e.clientX;
-        const targetY = Math.max(54, Math.min(this.horizonY - 40, e.clientY));
-        const pan = (x / Math.max(1, this.width)) * 2 - 1;
-        this.sound.playLaunch(pan);
-        this.pyro.launchRocket({
-          x,
-          startY: this.horizonY,
-          targetY,
-          palette: this.getPalette(),
-          intensity: 0.9 + Math.random() * 0.25,
-          onExplode: (bx, by, type, inten) => this.handleExplode(bx, by, type, inten),
-        });
+      if (e.target === this.canvas && e.clientY < this.horizonY + 24) {
+        this.pyro.launch(e.clientX, Math.max(52, Math.min(this.horizonY - 40, e.clientY)), null, null, 0, null, 1.0);
       }
     });
 
@@ -420,25 +367,25 @@ class NocturneApp {
       this.sound.stopCharge();
     });
 
-    // Subtle mobile gyroscope parallax (when supported without requiring permission crash)
     window.addEventListener('deviceorientation', (e) => {
       if (typeof e.gamma === 'number') {
         this.parallaxTarget = Math.max(-14, Math.min(14, -e.gamma * 0.45));
       }
     }, { passive: true });
 
-    // Desktop keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement ? document.activeElement.tagName : '';
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
       if (e.code === 'Space') {
         e.preventDefault();
-        this.fireSalvo(2);
+        this.pyro.salvo(5);
+      } else if (e.key === 'n' || e.key === 'N') {
+        this.setNeonView(!this.neonView);
       } else if (e.key === 'r' || e.key === 'R') {
-        this.startIntroShow();
+        this.ui.startRehearse10s();
       } else if (e.key === 'm' || e.key === 'M') {
-        document.getElementById('btn-audio').click();
+        this.ui.toggleAudioUI();
       } else if (e.key === 'h' || e.key === 'H') {
         this.ui.setZenMode(!document.body.classList.contains('zen-mode'));
       } else if (e.key === 'Escape') {
@@ -452,9 +399,9 @@ class NocturneApp {
           this.state.theme = chosen;
           const pal = this.getPalette();
           this.skyline.setPalette(pal);
-          this.glitter.updateColors(pal);
+          this.pyro.setPaletteColors(pal.fwPalette);
           this.ui.syncFromState();
-          this.fireSalvo(1);
+          this.pyro.salvo(2);
         }
       }
     });
@@ -466,7 +413,6 @@ class NocturneApp {
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
     this.time += dt;
 
-    // FPS telemetry
     this.fpsAccum += rawDt;
     this.fpsFrames++;
     if (this.fpsAccum >= 0.45) {
@@ -475,15 +421,17 @@ class NocturneApp {
       this.fpsFrames = 0;
     }
 
-    // Smooth parallax interpolation
-    this.parallaxCurrent += (this.parallaxTarget - this.parallaxCurrent) * dt * 4.5;
+    // Gentle adaptive spark cap guard for older mobile phones
+    this.slowFrames = dt > 0.045 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 1);
+    if (this.slowFrames > 90 && this.pyro.maxSparks > 1100 && this.time > 3) {
+      this.pyro.maxSparks = Math.max(1000, Math.round(this.pyro.maxSparks * 0.78));
+      this.slowFrames = 0;
+    }
 
-    // Intro timeline
-    this.stepIntro(dt);
+    this.parallaxCurrent += (this.parallaxTarget - this.parallaxCurrent) * dt * 4.2;
 
-    // Update Charge Nova ring
     if (this.holding) {
-      const progress = Math.min(1, (now - this.chargeStart) / 1100);
+      const progress = Math.min(1, (now - this.chargeStart) / 1000);
       this.sound.updateCharge(progress);
       this.pyro.setCharge({
         x: this.chargePos.x,
@@ -493,28 +441,23 @@ class NocturneApp {
       });
     }
 
-    // Optional Auto Finale choreography
-    if (this.autoFinale && !this.introActive) {
-      this.autoTimer -= dt;
-      if (this.autoTimer <= 0) {
-        this.fireSalvo(Math.random() < 0.35 ? 3 : 1);
-        this.autoTimer = 0.72 + Math.random() * 0.9;
-      }
-    }
+    // Update cinema pyrotechnics & pyramid bloom buffer
+    this.pyro.step(dt, this.pointer, this.parallaxCurrent);
 
-    // Update engines
-    this.pyro.update(dt, this.width, this.horizonY, this.time);
-    this.glitter.update(dt, this.time, this.pointer, this.tier.reducedMotion);
-
-    // 1. Render Upper Sky strictly onto pure #000000 offscreen canvas
+    // 1. Render Upper Sky onto pure #000000 offscreen canvas
     const sctx = this.skyCtx;
     sctx.fillStyle = '#000000';
     sctx.fillRect(0, 0, this.skyCanvas.width, this.skyCanvas.height);
-
-    const clockSpin = this.introActive && this.introT < 2.9 ? Math.max(0, 1 - this.introT / 2.85) : 0;
-    this.skyline.draw(sctx, this.time, dt, this.parallaxCurrent, clockSpin, this.tier.reducedMotion);
-    this.pyro.draw(sctx, this.time, this.parallaxCurrent);
-    this.glitter.draw(sctx, this.time, this.parallaxCurrent, this.tier.reducedMotion);
+    this.skyline.draw(
+      sctx,
+      this.time,
+      dt,
+      this.parallaxCurrent,
+      this.clockSpin,
+      this.tier.reducedMotion,
+      this.pyro.getActiveFlashes()
+    );
+    sctx.drawImage(this.pyro.getFxCanvas(), 0, 0);
 
     // 2. Composite Upper Sky onto pure #000000 Main Canvas
     const ctx = this.ctx;
@@ -522,10 +465,11 @@ class NocturneApp {
     ctx.fillRect(0, 0, this.width, this.height);
     ctx.drawImage(this.skyCanvas, 0, 0, this.width, this.horizonY);
 
-    // 3. Draw Dynamic Water Reflection in the bottom zone
+    // 3. Draw Wavy Water Reflection (skyline mirror + silky pyramid bloom reflection)
     this.reflection.draw(
       ctx,
       this.skyCanvas,
+      this.pyro.getBloomCanvas(),
       this.width,
       this.height,
       this.horizonY,
@@ -534,9 +478,7 @@ class NocturneApp {
       this.tier.reducedMotion
     );
 
-    // Update live code homage panel highlights & telemetry
-    this.ui.updateCodePhase(this.codePhase, this.fps, this.pyro.getParticleCount() + this.glitter.getParticleCount());
-
+    this.ui.updateCodePhase(this.codePhase, this.fps, this.pyro.getParticleCount());
     requestAnimationFrame((t) => this.loop(t));
   }
 }

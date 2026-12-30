@@ -1,11 +1,11 @@
 /**
  * Nocturne 2027 — UI Controller.
- * Manages live timezone countdown, Global Midnight Wave drawer,
- * Personalize & Share (with PNG postcard export), Wish Capsule (localStorage),
- * Live Code celebrate(t) homage overlay, Zen mode, and toasts.
+ * Drives the giant Neon Countdown, compact pill countdown, 10s Rehearsal,
+ * Shared Wish Envelope, Escribir/WhatsApp drawer, Wishes, Global Wave,
+ * Live Code panel, and TV/Zen Wake Lock mode.
  */
 
-import { PALETTES, HORIZONS, WORLD_CITIES, buildShareUrl } from './config.js';
+import { PALETTES, HORIZONS, WORLD_CITIES, buildShareUrl, buildWhatsAppUrl } from './config.js';
 
 const WISH_STORAGE_KEY = 'nocturne2027_wishes';
 
@@ -15,20 +15,39 @@ export class UIController {
     this.state = callbacks.getState();
     this.activeDrawer = null;
     this.toastTimer = null;
-    this.lastLiveMidnightFired = {};
-    this.wishes = this.loadWishes();
     this.zenPeekTimer = null;
+    this.wakeLock = null;
+    this.wishes = this.loadWishes();
+
+    // Countdown & rehearsal state
+    this.rehearseTargetMs = null;
+    this.rehearseLastSec = null;
+    this.rehearseRestoreTimer = null;
+    this.lastLiveMidnightFired = {};
 
     this.el = {
       brandSub: document.getElementById('hud-context-label'),
       cdPill: document.getElementById('countdown-pill'),
       cdCity: document.getElementById('cd-city'),
       cdDigits: document.getElementById('cd-digits'),
+      neonBanner: document.getElementById('neon-banner'),
+      neonTimer: document.getElementById('neon-timer'),
+      neonSub: document.getElementById('neon-sub'),
+      btnPreviaWrite: document.getElementById('btn-previa-write'),
+      btnPreviaRehearse: document.getElementById('btn-previa-rehearse'),
+      btnPreviaTv: document.getElementById('btn-previa-tv'),
+      wishEnvelope: document.getElementById('wish-envelope'),
+      envWho: document.getElementById('env-who'),
+      envWhom: document.getElementById('env-whom'),
+      btnLightFuse: document.getElementById('btn-light-fuse'),
+      wishAnswers: document.getElementById('wish-answers'),
+      btnAnswerReply: document.getElementById('btn-answer-reply'),
+      btnAnswerNeon: document.getElementById('btn-answer-neon'),
       btnAudio: document.getElementById('btn-audio'),
       btnZen: document.getElementById('btn-zen'),
       btnExitZen: document.getElementById('btn-exit-zen'),
-      btnReplay: document.getElementById('btn-replay'),
-      btnAuto: document.getElementById('btn-auto'),
+      btnModeNeon: document.getElementById('btn-mode-neon'),
+      btnRehearse: document.getElementById('btn-rehearse'),
       btnCustomize: document.getElementById('btn-customize'),
       btnWishes: document.getElementById('btn-wishes'),
       btnWorld: document.getElementById('btn-world'),
@@ -44,14 +63,17 @@ export class UIController {
       drawerCustomize: document.getElementById('drawer-customize'),
       drawerWishes: document.getElementById('drawer-wishes'),
       drawerWorld: document.getElementById('drawer-world'),
+      inputTo: document.getElementById('input-to'),
+      inputFrom: document.getElementById('input-from'),
       inputWish: document.getElementById('input-wish'),
       inputYear: document.getElementById('input-year'),
-      inputTo: document.getElementById('input-to'),
       paletteGrid: document.getElementById('palette-grid'),
       horizonGrid: document.getElementById('horizon-grid'),
       btnApplyText: document.getElementById('btn-apply-text'),
+      btnDrawerSalvo: document.getElementById('btn-drawer-salvo'),
       btnCopyLink: document.getElementById('btn-copy-link'),
-      btnShareNative: document.getElementById('btn-share-native'),
+      btnShareWhatsapp: document.getElementById('btn-share-whatsapp'),
+      btnPreviewEnvelope: document.getElementById('btn-preview-envelope'),
       btnCapturePng: document.getElementById('btn-capture-png'),
       wishForm: document.getElementById('wish-form'),
       inputWishCapsule: document.getElementById('input-wish-capsule'),
@@ -83,26 +105,47 @@ export class UIController {
   initControls() {
     // Top bar
     this.el.cdPill.addEventListener('click', () => this.toggleDrawer('world'));
-    this.el.btnAudio.addEventListener('click', () => {
-      const enabled = this.cb.onToggleAudio();
-      this.el.btnAudio.setAttribute('aria-pressed', String(enabled));
-      this.el.btnAudio.setAttribute('aria-label', enabled ? 'Silenciar sonido' : 'Activar sonido');
-      this.showToast(enabled ? 'Audio pirotécnico activado' : 'Audio silenciado');
-    });
-
+    this.el.btnAudio.addEventListener('click', () => this.toggleAudioUI());
     this.el.btnZen.addEventListener('click', () => this.setZenMode(true));
     this.el.btnExitZen.addEventListener('click', () => this.setZenMode(false));
 
-    // Bottom dock
-    this.el.btnReplay.addEventListener('click', () => {
-      this.closeAllDrawers();
-      this.cb.onReplay();
+    // Previa neon hero quick buttons
+    this.el.btnPreviaWrite.addEventListener('click', () => this.toggleDrawer('customize'));
+    this.el.btnPreviaRehearse.addEventListener('click', () => this.startRehearse10s());
+    this.el.btnPreviaTv.addEventListener('click', () => this.setZenMode(true));
+
+    // Envelope buttons
+    this.el.btnLightFuse.addEventListener('click', () => {
+      this.hideEnvelope();
+      this.setAudioVisual(this.cb.onEnableAudio());
+      this.cb.onLightFuse();
     });
 
-    this.el.btnAuto.addEventListener('click', () => {
-      const active = this.cb.onToggleAuto();
-      this.el.btnAuto.setAttribute('aria-pressed', String(active));
-      this.showToast(active ? 'Gran Final automático encendido' : 'Gran Final automático en pausa');
+    this.el.btnAnswerReply.addEventListener('click', () => {
+      this.setAnswersVisible(false);
+      this.toggleDrawer('customize');
+      this.el.inputTo.value = this.state.from || '';
+      this.el.inputFrom.value = this.state.to || '';
+      this.el.inputWish.value = 'Feliz Año Nuevo';
+      setTimeout(() => this.el.inputWish.focus(), 100);
+    });
+
+    this.el.btnAnswerNeon.addEventListener('click', () => {
+      this.setAnswersVisible(false);
+      this.cb.onSetNeonView(true);
+    });
+
+    // Bottom dock
+    this.el.btnModeNeon.addEventListener('click', () => {
+      this.closeAllDrawers();
+      this.setAnswersVisible(false);
+      this.cancelRehearsal();
+      this.cb.onSetNeonView(true);
+    });
+
+    this.el.btnRehearse.addEventListener('click', () => {
+      this.closeAllDrawers();
+      this.startRehearse10s();
     });
 
     this.el.btnCustomize.addEventListener('click', () => this.toggleDrawer('customize'));
@@ -111,17 +154,17 @@ export class UIController {
     this.el.btnCode.addEventListener('click', () => this.toggleCodePanel());
     this.el.btnCloseCode.addEventListener('click', () => this.toggleCodePanel(false));
 
-    // Code panel quick triggers
+    // Code overlay quick buttons
     this.el.codePanel.querySelectorAll('[data-trigger]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const action = btn.dataset.trigger;
-        if (action === 'burst') this.cb.onQuickBurst();
-        else if (action === 'nova') this.cb.onQuickNova();
-        else if (action === 'replay') this.cb.onReplay();
+        const a = btn.dataset.trigger;
+        if (a === 'salvo') this.cb.onQuickSalvo();
+        else if (a === 'heart') this.cb.onQuickShape('heart');
+        else if (a === 'snowflake') this.cb.onQuickShape('snowflake');
       });
     });
 
-    // Drawers close handlers
+    // Drawers close
     this.el.scrim.addEventListener('click', () => this.closeAllDrawers());
     document.querySelectorAll('[data-close-drawer]').forEach((btn) => {
       btn.addEventListener('click', () => this.closeAllDrawers());
@@ -130,39 +173,38 @@ export class UIController {
       this.el.wishPopover.hidden = true;
     });
 
-    // Customize presets
+    // Customize presets & actions
     document.querySelectorAll('[data-wish-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.el.inputWish.value = btn.dataset.wishPreset;
-        this.applyTextChanges();
+        this.applyCustomizeAndLaunch();
       });
     });
 
-    this.el.btnApplyText.addEventListener('click', () => this.applyTextChanges());
-    this.el.inputWish.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        this.applyTextChanges();
-      }
-    });
-    this.el.inputYear.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        this.applyTextChanges();
-      }
-    });
-    this.el.inputTo.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        this.applyTextChanges();
-      }
+    this.el.btnApplyText.addEventListener('click', () => this.applyCustomizeAndLaunch());
+    this.el.btnDrawerSalvo.addEventListener('click', () => this.cb.onQuickSalvo());
+
+    [this.el.inputTo, this.el.inputFrom, this.el.inputWish, this.el.inputYear].forEach((input) => {
+      input.addEventListener('input', () => this.updateShareHref());
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.applyCustomizeAndLaunch();
+        }
+      });
     });
 
     this.el.btnCopyLink.addEventListener('click', () => this.copyShareLink());
-    this.el.btnShareNative.addEventListener('click', () => this.shareNative());
+    this.el.btnShareWhatsapp.addEventListener('click', () => this.updateShareHref());
+    this.el.btnPreviewEnvelope.addEventListener('click', () => {
+      this.pullInputsIntoState();
+      this.closeAllDrawers();
+      this.showEnvelope(this.state);
+      this.cb.onPreviewEnvelope();
+    });
     this.el.btnCapturePng.addEventListener('click', () => this.capturePostcard());
 
-    // Build Palette cards
+    // Palette selector cards
     Object.values(PALETTES).forEach((pal) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -173,17 +215,15 @@ export class UIController {
 
       const swatches = document.createElement('div');
       swatches.className = 'palette-swatches';
-      [pal.wish, pal.year, pal.secondary].forEach((hex) => {
+      [pal.wish, pal.neonA, pal.neonB].forEach((hex) => {
         const dot = document.createElement('span');
         dot.className = 'swatch-dot';
         dot.style.backgroundColor = hex;
         swatches.appendChild(dot);
       });
-
       const name = document.createElement('span');
       name.className = 'palette-name';
       name.textContent = pal.name;
-
       btn.append(swatches, name);
       btn.addEventListener('click', () => {
         this.cb.onSelectTheme(pal.id);
@@ -193,7 +233,7 @@ export class UIController {
       this.el.paletteGrid.appendChild(btn);
     });
 
-    // Build Horizon cards
+    // Horizon cards
     Object.values(HORIZONS).forEach((hor) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -210,7 +250,7 @@ export class UIController {
       this.el.horizonGrid.appendChild(btn);
     });
 
-    // Wish Capsule form
+    // Wish capsule form
     this.el.inputWishCapsule.addEventListener('input', () => {
       this.el.wishCharCount.textContent = `${this.el.inputWishCapsule.value.length} / 120`;
     });
@@ -237,30 +277,50 @@ export class UIController {
       this.showToast('Tu linterna de deseo subió al cielo 2027');
     });
 
-    // Zen peek on pointer move/tap
     window.addEventListener('pointermove', () => this.peekZenExit(), { passive: true });
     window.addEventListener('pointerdown', () => this.peekZenExit(), { passive: true });
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && document.body.classList.contains('zen-mode')) {
+        this.setZenMode(false);
+      }
+    });
 
-    // Gesture hint message tailored to device
     const isNarrowOrTouch = window.innerWidth < 768 || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     this.el.gestureHint.textContent = isNarrowOrTouch
       ? 'Toca para lanzar · Mantén: Supernova'
-      : 'Clic para lanzar · Mantén: Supernova · Espacio: ráfaga · R: 3-2-1';
+      : 'Clic para lanzar · Mantén: Supernova · Espacio: salva · N: neón';
+  }
+
+  toggleAudioUI() {
+    const enabled = this.cb.onToggleAudio();
+    this.setAudioVisual(enabled);
+    this.showToast(enabled ? 'Audio con reverb activado' : 'Audio silenciado');
+  }
+
+  setAudioVisual(enabled) {
+    this.el.btnAudio.setAttribute('aria-pressed', String(enabled));
+    this.el.btnAudio.setAttribute('aria-label', enabled ? 'Silenciar sonido' : 'Activar sonido');
   }
 
   syncFromState() {
     this.state = this.cb.getState();
-    const pal = PALETTES[this.state.theme] || PALETTES.champagne;
+    const pal = PALETTES[this.state.theme] || PALETTES.neon;
     const hor = HORIZONS[this.state.horizon] || HORIZONS.citadel;
     const city = WORLD_CITIES.find((c) => c.id === this.state.cityId) || WORLD_CITIES[4];
 
+    // Sync neon CSS variables live with selected palette
+    document.documentElement.style.setProperty('--neon-a', pal.neonA);
+    document.documentElement.style.setProperty('--neon-b', pal.neonB);
+
+    this.el.inputTo.value = this.state.to;
+    this.el.inputFrom.value = this.state.from;
     this.el.inputWish.value = this.state.wish;
     this.el.inputYear.value = this.state.year;
-    this.el.inputTo.value = this.state.to;
     this.el.brandSub.textContent = `${hor.name} · ${city.name}`;
     this.el.cdCity.textContent = city.short;
+    this.el.neonSub.textContent = `La previa ${this.state.year || '2027'} · ${city.name}`;
+    this.el.neonBanner.textContent = this.state.wish || 'Happy New Year';
 
-    // Code homage panel values
     this.el.codeWish.textContent = JSON.stringify(this.state.wish);
     this.el.codeYear.textContent = JSON.stringify(this.state.year);
     this.el.codeWishCol.textContent = JSON.stringify(pal.wish.toLowerCase());
@@ -272,15 +332,66 @@ export class UIController {
     this.el.horizonGrid.querySelectorAll('.horizon-card').forEach((card) => {
       card.setAttribute('aria-checked', String(card.dataset.horizonId === this.state.horizon));
     });
+
+    this.updateShareHref();
   }
 
-  applyTextChanges() {
-    const wish = this.el.inputWish.value.trim().slice(0, 28) || 'Happy New Year';
-    const year = this.el.inputYear.value.trim().slice(0, 8) || '2027';
-    const to = this.el.inputTo.value.trim().slice(0, 26);
-    this.cb.onApplyText({ wish, year, to });
+  pullInputsIntoState() {
+    const patch = {
+      to: this.el.inputTo.value.trim().slice(0, 24),
+      from: this.el.inputFrom.value.trim().slice(0, 24),
+      wish: this.el.inputWish.value.trim().slice(0, 44) || 'Happy New Year',
+      year: this.el.inputYear.value.trim().slice(0, 8) || '2027',
+    };
+    this.cb.onUpdateTextState(patch);
+    this.state = this.cb.getState();
     this.syncFromState();
-    this.showToast('Texto actualizado en partículas');
+    return patch;
+  }
+
+  applyCustomizeAndLaunch() {
+    const patch = this.pullInputsIntoState();
+    this.closeAllDrawers();
+    this.setAnswersVisible(false);
+    this.cancelRehearsal();
+    this.cb.onLaunchSkyWrite(patch);
+    this.showToast('¡Cohetes escribiendo tu mensaje en el cielo!');
+  }
+
+  updateShareHref() {
+    const previewState = {
+      ...this.state,
+      to: this.el.inputTo.value.trim().slice(0, 24),
+      from: this.el.inputFrom.value.trim().slice(0, 24),
+      wish: this.el.inputWish.value.trim().slice(0, 44) || 'Happy New Year',
+      year: this.el.inputYear.value.trim().slice(0, 8) || '2027',
+    };
+    this.el.btnShareWhatsapp.href = buildWhatsAppUrl(previewState);
+  }
+
+  setNeonViewClass(enabled) {
+    document.body.classList.toggle('neon-view', enabled);
+    this.el.btnModeNeon.setAttribute('aria-pressed', String(enabled));
+  }
+
+  showEnvelope(data) {
+    const from = data.from || '';
+    const to = data.to || '';
+    this.el.envWho.textContent = from
+      ? `${from} te envió fuegos artificiales`
+      : 'Alguien te envió fuegos artificiales';
+    this.el.envWhom.textContent = to ? `Para ${to}` : `¡Feliz ${data.year || '2027'}!`;
+    this.el.wishEnvelope.hidden = false;
+    document.body.classList.add('envelope-open');
+  }
+
+  hideEnvelope() {
+    this.el.wishEnvelope.hidden = true;
+    document.body.classList.remove('envelope-open');
+  }
+
+  setAnswersVisible(visible) {
+    this.el.wishAnswers.hidden = !visible;
   }
 
   toggleDrawer(name) {
@@ -298,7 +409,6 @@ export class UIController {
       wishes: [this.el.drawerWishes, this.el.btnWishes],
       world: [this.el.drawerWorld, this.el.btnWorld],
     };
-
     const entry = map[name];
     if (entry) {
       entry[0].hidden = false;
@@ -337,9 +447,25 @@ export class UIController {
       this.el.btnCode.setAttribute('aria-expanded', 'false');
       document.body.classList.add('zen-peek');
       this.peekZenExit();
+      if (document.documentElement.requestFullscreen) {
+        try {
+          const p = document.documentElement.requestFullscreen();
+          if (p && p.catch) p.catch(() => {});
+        } catch (_) {}
+      }
+      if (navigator.wakeLock && navigator.wakeLock.request) {
+        navigator.wakeLock.request('screen').then((l) => { this.wakeLock = l; }).catch(() => {});
+      }
     } else {
       document.body.classList.remove('zen-peek');
       clearTimeout(this.zenPeekTimer);
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+      if (this.wakeLock) {
+        this.wakeLock.release().catch(() => {});
+        this.wakeLock = null;
+      }
     }
   }
 
@@ -347,29 +473,22 @@ export class UIController {
     if (!document.body.classList.contains('zen-mode')) return;
     document.body.classList.add('zen-peek');
     clearTimeout(this.zenPeekTimer);
-    this.zenPeekTimer = setTimeout(() => {
-      document.body.classList.remove('zen-peek');
-    }, 2600);
-  }
-
-  setAutoPressed(active) {
-    this.el.btnAuto.setAttribute('aria-pressed', String(active));
+    this.zenPeekTimer = setTimeout(() => document.body.classList.remove('zen-peek'), 2600);
   }
 
   setHintVisible(visible) {
     this.el.gestureHint.classList.toggle('visible', visible);
   }
 
-  updateCodePhase(phase, fps, particleCount) {
+  updateCodePhase(phase, fps, count) {
     if (this.el.codePanel.hidden) return;
-    this.el.codeTelemetry.textContent = `${Math.round(fps)} FPS · ${particleCount} pts`;
+    this.el.codeTelemetry.textContent = `${Math.round(fps)} FPS · ${count} pts`;
     this.el.codePanel.querySelectorAll('.cl').forEach((line) => {
       const p = line.dataset.phase;
       const isActive =
         (phase === 'launch' && p === 'launch') ||
         (phase === 'fireworks' && p === 'fireworks') ||
-        (phase === 'morph' && (p === 'wish' || p === 'year' || p === 'cond')) ||
-        (phase === 'idle' && (p === 'wish' || p === 'year'));
+        (phase === 'skywrite' && (p === 'wish' || p === 'year' || p === 'cond'));
       line.classList.toggle('active', isActive);
     });
   }
@@ -394,16 +513,15 @@ export class UIController {
     this.el.toast.textContent = message;
     this.el.toast.hidden = false;
     if (this.el.liveStatus) this.el.liveStatus.textContent = message;
-    this.toastTimer = setTimeout(() => {
-      this.el.toast.hidden = true;
-    }, 2600);
+    this.toastTimer = setTimeout(() => { this.el.toast.hidden = true; }, 2600);
   }
 
   async copyShareLink() {
+    this.pullInputsIntoState();
     const url = buildShareUrl(this.state);
     try {
       await navigator.clipboard.writeText(url);
-      this.showToast('Link personalizado copiado');
+      this.showToast('Link con sobre copiado');
     } catch (_) {
       const ta = document.createElement('textarea');
       ta.value = url;
@@ -417,25 +535,6 @@ export class UIController {
     }
   }
 
-  async shareNative() {
-    const url = buildShareUrl(this.state);
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: `${this.state.wish} ${this.state.year}`,
-          text: this.state.to
-            ? `${this.state.wish} ${this.state.year} — Para ${this.state.to}`
-            : `${this.state.wish} ${this.state.year} · Experiencia AMOLED`,
-          url,
-        });
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-    }
-    this.copyShareLink();
-  }
-
   capturePostcard() {
     const canvas = this.cb.getCanvas();
     const out = document.createElement('canvas');
@@ -446,22 +545,21 @@ export class UIController {
     ctx.fillRect(0, 0, out.width, out.height);
     ctx.drawImage(canvas, 0, 0);
 
-    // Subtle crisp domain signature
     const fontSize = Math.max(12, Math.round(out.width * 0.012));
     ctx.font = `500 ${fontSize}px "JetBrains Mono", monospace`;
-    ctx.fillStyle = 'rgba(255, 246, 239, 0.52)';
+    ctx.fillStyle = 'rgba(255, 246, 239, 0.56)';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
     ctx.fillText('2027newyear.sypablitodp.site', out.width - fontSize * 1.4, out.height - fontSize * 1.1);
 
     const link = document.createElement('a');
-    link.download = `feliz-${this.state.year || '2027'}.png`;
+    link.download = `nocturne-${this.state.year || '2027'}.png`;
     link.href = out.toDataURL('image/png');
     link.click();
     this.showToast('Postal PNG guardada');
   }
 
-  /* ================= Wishes LocalStorage ================= */
+  /* ==================== Wishes LocalStorage ==================== */
   loadWishes() {
     try {
       const raw = localStorage.getItem(WISH_STORAGE_KEY);
@@ -479,9 +577,7 @@ export class UIController {
     } catch (_) {}
   }
 
-  getWishes() {
-    return this.wishes;
-  }
+  getWishes() { return this.wishes; }
 
   renderWishList() {
     this.el.wishList.innerHTML = '';
@@ -491,7 +587,6 @@ export class UIController {
     this.wishes.forEach((wish) => {
       const li = document.createElement('li');
       li.className = 'wish-item';
-
       const body = document.createElement('div');
       body.className = 'wish-item-body';
       const p = document.createElement('p');
@@ -507,7 +602,6 @@ export class UIController {
 
       const actions = document.createElement('div');
       actions.className = 'wish-item-actions';
-
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'wish-mini-btn';
@@ -519,68 +613,110 @@ export class UIController {
         this.cb.onDeleteWish(wish.id);
         this.renderWishList();
       });
-
       actions.appendChild(delBtn);
       li.append(body, actions);
       this.el.wishList.appendChild(li);
     });
   }
 
-  /* ================= Live Timezone Countdown Engine ================= */
+  /* ==================== Live Timezone Countdown & 10s Rehearsal ==================== */
+  startRehearse10s() {
+    clearTimeout(this.rehearseRestoreTimer);
+    this.closeAllDrawers();
+    this.setAnswersVisible(false);
+    this.rehearseTargetMs = Date.now() + 10600;
+    this.rehearseLastSec = null;
+    document.body.classList.add('rehearsing');
+    this.cb.onStartRehearsal();
+    this.showToast('Ensayo de los últimos 10 segundos');
+    this.updateCountdown();
+  }
+
+  cancelRehearsal() {
+    clearTimeout(this.rehearseRestoreTimer);
+    this.rehearseTargetMs = null;
+    this.rehearseLastSec = null;
+    document.body.classList.remove('rehearsing');
+  }
+
   getTargetMidnightMs(timeZone) {
-    // Returns UTC epoch ms corresponding to 2027-01-01 00:00:00 in the target IANA timeZone
     const probe = new Date(Date.UTC(2027, 0, 1, 0, 0, 0));
     const fmt = new Intl.DateTimeFormat('en-US', {
       timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
       hourCycle: 'h23',
     });
     const parts = Object.fromEntries(fmt.formatToParts(probe).map((p) => [p.type, p.value]));
     const asUtc = Date.UTC(
-      Number(parts.year),
-      Number(parts.month) - 1,
-      Number(parts.day),
-      Number(parts.hour),
-      Number(parts.minute),
-      Number(parts.second)
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      Number(parts.hour), Number(parts.minute), Number(parts.second)
     );
-    const offsetMs = asUtc - probe.getTime();
-    return probe.getTime() - offsetMs;
+    return probe.getTime() - (asUtc - probe.getTime());
   }
 
-  formatRemaining(ms) {
-    if (ms <= 0) return null;
-    const totalSec = Math.floor(ms / 1000);
-    const days = Math.floor(totalSec / 86400);
-    const hours = Math.floor((totalSec % 86400) / 3600);
-    const mins = Math.floor((totalSec % 3600) / 60);
-    const secs = totalSec % 60;
-    const cs = Math.floor((ms % 1000) / 10);
-    const pad = (n) => String(n).padStart(2, '0');
-    if (days > 0) return `${pad(days)}d ${pad(hours)}:${pad(mins)}:${pad(secs)}`;
-    return `${pad(hours)}:${pad(mins)}:${pad(secs)}.${pad(cs)}`;
+  formatCompact(ms) {
+    if (ms <= 0) return '2027 EN VIVO';
+    const total = Math.floor(ms / 1000);
+    const d = Math.floor(total / 86400);
+    const h = Math.floor((total % 86400) / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const p = (n) => String(n).padStart(2, '0');
+    return d > 0 ? `${p(d)}d ${p(h)}:${p(m)}:${p(s)}` : `${p(h)}:${p(m)}:${p(s)}`;
+  }
+
+  formatNeon(ms) {
+    if (ms <= 0) return this.state.year || '2027';
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const d = Math.floor(total / 86400);
+    const h = Math.floor((total % 86400) / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const p = (n) => String(n).padStart(2, '0');
+    return d > 0 ? `${d}d ${p(h)}h ${p(m)}m ${p(s)}s` : `${p(h)}h ${p(m)}m ${p(s)}s`;
   }
 
   updateCountdown() {
     const city = WORLD_CITIES.find((c) => c.id === this.state.cityId) || WORLD_CITIES[4];
-    const targetMs = this.getTargetMidnightMs(city.tz);
-    const diff = targetMs - Date.now();
 
+    // Active 10-second sky-writing rehearsal
+    if (this.rehearseTargetMs) {
+      const leftMs = this.rehearseTargetMs - Date.now();
+      const leftSec = Math.ceil(leftMs / 1000);
+      if (leftSec !== this.rehearseLastSec) {
+        this.rehearseLastSec = leftSec;
+        if (leftSec > 0 && leftSec <= 10) {
+          this.el.cdDigits.textContent = `00:00:${String(leftSec).padStart(2, '0')}`;
+          this.cb.onCountdownSecond(leftSec);
+        } else if (leftSec <= 0) {
+          this.rehearseTargetMs = null;
+          this.el.cdPill.classList.add('is-live');
+          this.el.cdDigits.textContent = '2027 EN VIVO';
+          this.cb.onMidnightFinale(city, true);
+          this.rehearseRestoreTimer = setTimeout(() => {
+            document.body.classList.remove('rehearsing');
+          }, 16000);
+        }
+      }
+      return;
+    }
+
+    const diff = this.getTargetMidnightMs(city.tz) - Date.now();
     if (diff <= 0) {
       this.el.cdPill.classList.add('is-live');
       this.el.cdDigits.textContent = '2027 EN VIVO';
+      this.el.neonTimer.classList.add('is-live');
+      this.el.neonTimer.textContent = this.state.year || '2027';
       if (diff > -15000 && !this.lastLiveMidnightFired[city.id]) {
         this.lastLiveMidnightFired[city.id] = true;
-        this.cb.onMidnightReached(city);
+        this.cb.onMidnightFinale(city, false);
       }
     } else {
       this.el.cdPill.classList.remove('is-live');
-      this.el.cdDigits.textContent = this.formatRemaining(diff);
+      this.el.neonTimer.classList.remove('is-live');
+      this.el.cdDigits.textContent = this.formatCompact(diff);
+      this.el.neonTimer.textContent = this.formatNeon(diff);
     }
 
     if (this.activeDrawer === 'world') {
@@ -623,7 +759,7 @@ export class UIController {
 
       const status = document.createElement('span');
       status.className = `world-city-status${arrived ? ' is-arrived' : ''}`;
-      status.textContent = arrived ? '¡YA ES 2027!' : this.formatRemaining(diff);
+      status.textContent = arrived ? '¡YA ES 2027!' : this.formatCompact(diff);
 
       btn.append(info, status);
       li.appendChild(btn);
@@ -637,6 +773,6 @@ export class UIController {
   }
 
   startCountdownLoop() {
-    setInterval(() => this.updateCountdown(), 120);
+    setInterval(() => this.updateCountdown(), 180);
   }
 }

@@ -5,29 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
   <meta name="color-scheme" content="dark">
-  <title>Nocturne 2027 · Feliz Año Nuevo AMOLED</title>
-  <meta name="description" content="Experiencia futurista AMOLED negro puro de Año Nuevo 2027: cuenta regresiva en vivo, fuegos artificiales interactivos, texto de partículas doradas, linternas de deseos y onda global de medianoche.">
+  <title>Nocturne 2027 · Cuenta Regresiva Neón &amp; Fuegos AMOLED</title>
+  <meta name="description" content="Cuenta regresiva neón gigante para Año Nuevo 2027 en negro puro AMOLED con fuegos artificiales cinematográficos, escritura en el cielo, ensayo de los últimos 10 segundos y deseos compartibles.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Nocturne 2027 · Feliz Año Nuevo AMOLED">
-  <meta property="og:description" content="Celebración interactiva en negro puro AMOLED con pirotecnia generativa, texto en partículas de oro y deseos en órbita para 2027.">
+  <meta property="og:title" content="Nocturne 2027 · Cuenta Regresiva Neón &amp; Fuegos AMOLED">
+  <meta property="og:description" content="La previa neón de Año Nuevo 2027 con pirotecnia de cine, escritura en partículas con cohetes, linternas de deseos y links compartibles.">
   <meta property="og:url" content="https://2027newyear.sypablitodp.site/">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Nocturne 2027 · Feliz Año Nuevo AMOLED">
-  <meta name="twitter:description" content="Fuegos artificiales interactivos, cuenta regresiva global y linternas de deseos en negro puro AMOLED.">
+  <meta name="twitter:title" content="Nocturne 2027 · Cuenta Regresiva Neón &amp; Fuegos AMOLED">
+  <meta name="twitter:description" content="Cuenta regresiva neón gigante y fuegos artificiales cinematográficos en negro puro AMOLED.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="favicon.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,700;1,600;1,700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,700;1,600;1,700&family=Space+Grotesk:wght@400;500;600;700&family=Vibur&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
-  <h1 class="sr-only">Nocturne 2027 — Experiencia interactiva de Año Nuevo en negro puro AMOLED</h1>
+<body class="neon-view">
+  <h1 class="sr-only">Nocturne 2027 — Cuenta regresiva neón y fuegos artificiales AMOLED</h1>
   <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Full-viewport pure AMOLED interactive stage -->
-  <canvas id="stage-canvas" aria-label="Escenario interactivo de fuegos artificiales y partículas doradas para Año Nuevo 2027. Toca o haz clic para lanzar fuegos, mantén presionado para cargar una supernova, o arrastra sobre el texto para interactuar con las partículas."></canvas>
+  <canvas id="stage-canvas" aria-label="Escenario interactivo de fuegos artificiales cinematográficos y escritura en el cielo para Año Nuevo 2027. Toca o haz clic para lanzar fuegos, mantén presionado para cargar una supernova, o arrastra sobre las letras para mover las chispas."></canvas>
 
   <!-- Minimal top HUD -->
   <header class="hud-layer hud-top" aria-label="Barra superior">
@@ -36,14 +36,15 @@
       <span id="hud-context-label" class="brand-sub">Ciudadela · Lima</span>
     </div>
 
+    <!-- Compact pill shown in Sky-Writing mode so countdown is never duplicated -->
     <button type="button" id="countdown-pill" class="countdown-pill" aria-controls="drawer-world" aria-expanded="false" title="Abrir Onda Global de Medianoche 2027">
       <span id="cd-mode-dot" class="cd-dot" aria-hidden="true"></span>
       <span id="cd-city" class="cd-city">LIMA</span>
-      <span id="cd-digits" class="cd-digits">--:--:--:--</span>
+      <span id="cd-digits" class="cd-digits">--:--:--</span>
     </button>
 
     <div class="hud-actions-top">
-      <button type="button" id="btn-audio" class="icon-btn" aria-pressed="false" aria-label="Activar sonido" title="Sonido (M)">
+      <button type="button" id="btn-audio" class="icon-btn" aria-pressed="false" aria-label="Activar sonido" title="Sonido con reverb (M)">
         <svg class="icon-svg icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M11 5L6 9H2v6h4l5 4V5z"/>
           <line x1="23" y1="9" x2="17" y2="15"/>
@@ -55,7 +56,7 @@
           <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
         </svg>
       </button>
-      <button type="button" id="btn-zen" class="icon-btn" aria-label="Modo cine sin interfaz" title="Modo Cine (H)">
+      <button type="button" id="btn-zen" class="icon-btn" aria-label="Modo cine sin interfaz" title="Modo Cine / TV (H)">
         <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
         </svg>
@@ -63,10 +64,35 @@
     </div>
   </header>
 
+  <!-- Giant Neon Countdown Hero (La Previa — inspired by inter1oper/Happy-New-Year-Countdown) -->
+  <section id="neon-hero" class="hud-layer neon-hero" aria-label="Cuenta regresiva neón 2027">
+    <h2 id="neon-banner" class="neon-banner">Happy New Year</h2>
+    <div id="neon-timer" class="neon-timer" role="timer" aria-live="off">--d --h --m --s</div>
+    <p id="neon-sub" class="neon-sub">La previa 2027 · Lima</p>
+    <div class="previa-actions">
+      <button type="button" id="btn-previa-write" class="previa-pill primary">Escribir en el cielo</button>
+      <button type="button" id="btn-previa-rehearse" class="previa-pill">Ensayar últimos 10s</button>
+      <button type="button" id="btn-previa-tv" class="previa-pill">Modo TV</button>
+    </div>
+  </section>
+
+  <!-- Shared Wish Envelope Overlay (inspired by Yvsleyen00941/fireworks-wish) -->
+  <section id="wish-envelope" class="hud-layer wish-envelope" role="dialog" aria-modal="true" aria-labelledby="env-who" hidden>
+    <p id="env-who" class="env-title">Alguien te envió fuegos artificiales</p>
+    <p id="env-whom" class="env-whom"></p>
+    <button type="button" id="btn-light-fuse" class="fuse-btn">Encender la mecha</button>
+  </section>
+
+  <!-- Post-wish quick answer bar -->
+  <div id="wish-answers" class="hud-layer wish-answers" hidden>
+    <button type="button" id="btn-answer-reply" class="previa-pill primary">Enviar uno de vuelta</button>
+    <button type="button" id="btn-answer-neon" class="previa-pill">Ver cuenta regresiva</button>
+  </div>
+
   <!-- Subtle interactive gesture hint -->
   <div id="gesture-hint" class="gesture-hint" aria-hidden="true"></div>
 
-  <!-- Collapsible live code homage panel (inspired by reference screenshots) -->
+  <!-- Collapsible live code homage panel -->
   <aside id="code-panel" class="hud-layer code-panel" aria-label="Panel de código en vivo celebrate(t)" hidden>
     <div class="code-header">
       <div class="code-tabs">
@@ -85,14 +111,14 @@
 <span class="cl" data-phase="launch"><span class="ln"> 4</span>  <span class="fn">launch</span>(<span class="vr">t</span>);</span>
 <span class="cl" data-phase="fireworks"><span class="ln"> 5</span>  <span class="fn">fireworks</span>(<span class="vr">t</span>);</span>
 <span class="cl" data-phase="cond"><span class="ln"> 6</span>  <span class="kw">if</span> (<span class="vr">t</span> &gt; <span class="nm">3.8</span>) {</span>
-<span class="cl" data-phase="wish"><span class="ln"> 7</span>    <span class="fn">glitter</span>(<span class="vr">wish</span>, <span class="vr">t</span>, <span class="st" id="code-wish-col">"#fff6ef"</span>);</span>
-<span class="cl" data-phase="year"><span class="ln"> 8</span>    <span class="fn">glitter</span>(<span class="vr">year</span>, <span class="vr">t</span>, <span class="st" id="code-year-col">"#ffcf68"</span>);</span>
+<span class="cl" data-phase="wish"><span class="ln"> 7</span>    <span class="fn">skyWrite</span>(<span class="vr">wish</span>, <span class="vr">t</span>, <span class="st" id="code-wish-col">"#fff6ef"</span>);</span>
+<span class="cl" data-phase="year"><span class="ln"> 8</span>    <span class="fn">skyWrite</span>(<span class="vr">year</span>, <span class="vr">t</span>, <span class="st" id="code-year-col">"#ffcf68"</span>);</span>
 <span class="cl" data-phase="cond"><span class="ln"> 9</span>  }</span>
 <span class="cl" data-phase="header"><span class="ln">10</span>}</span></code></pre>
     <div class="code-presets">
-      <button type="button" class="mini-btn" data-trigger="burst">Disparar ráfaga</button>
-      <button type="button" class="mini-btn" data-trigger="nova">Supernova</button>
-      <button type="button" class="mini-btn" data-trigger="replay">Reiniciar t=0</button>
+      <button type="button" class="mini-btn" data-trigger="salvo">Salva ×7</button>
+      <button type="button" class="mini-btn" data-trigger="heart">Corazón</button>
+      <button type="button" class="mini-btn" data-trigger="snowflake">Copo</button>
     </div>
   </aside>
 
@@ -106,33 +132,33 @@
     <span id="wish-popover-meta" class="wish-popover-meta"></span>
   </div>
 
-  <!-- Zen / Cinema exit pill -->
-  <button type="button" id="btn-exit-zen" class="hud-layer zen-exit-pill" hidden>Mostrar controles</button>
+  <!-- Zen / TV exit pill -->
+  <button type="button" id="btn-exit-zen" class="hud-layer zen-exit-pill" hidden>Salir de modo TV / Cine</button>
 
   <!-- Bottom floating obsidian capsule dock -->
   <nav class="hud-layer hud-dock-wrap" aria-label="Controles principales">
     <div class="hud-dock">
-      <button type="button" id="btn-replay" class="dock-btn" title="Repetir show 3-2-1 (R)">
+      <button type="button" id="btn-mode-neon" class="dock-btn" aria-pressed="true" title="Cuenta regresiva neón (N)">
         <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-          <path d="M3 3v5h5"/>
+          <circle cx="12" cy="12" r="9"/>
+          <polyline points="12 7 12 12 15.5 14"/>
         </svg>
-        <span class="dock-label">Show 3-2-1</span>
+        <span class="dock-label">Previa Neón</span>
       </button>
 
-      <button type="button" id="btn-auto" class="dock-btn" aria-pressed="false" title="Alternar Gran Final automático">
+      <button type="button" id="btn-rehearse" class="dock-btn" title="Ensayar los últimos 10 segundos en el cielo">
         <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/>
+          <polygon points="5 3 19 12 5 21 5 3"/>
         </svg>
-        <span class="dock-label">Auto Final</span>
+        <span class="dock-label">Últimos 10s</span>
       </button>
 
-      <button type="button" id="btn-customize" class="dock-btn" aria-controls="drawer-customize" aria-expanded="false" title="Personalizar y compartir">
+      <button type="button" id="btn-customize" class="dock-btn" aria-controls="drawer-customize" aria-expanded="false" title="Escribir nombres y mensajes en el cielo">
         <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 20h9"/>
           <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
         </svg>
-        <span class="dock-label">Personalizar</span>
+        <span class="dock-label">Escribir</span>
       </button>
 
       <button type="button" id="btn-wishes" class="dock-btn" aria-controls="drawer-wishes" aria-expanded="false" title="Cápsula de deseos 2027">
@@ -163,24 +189,35 @@
     </div>
   </nav>
 
-  <!-- Scrim for open drawers on mobile / focus -->
+  <!-- Scrim for open drawers -->
   <div id="drawer-scrim" class="hud-layer drawer-scrim" hidden></div>
 
-  <!-- Drawer 1: Personalizar & Compartir -->
+  <!-- Drawer 1: Escribir en el cielo & Compartir -->
   <section id="drawer-customize" class="hud-layer drawer" role="dialog" aria-modal="false" aria-labelledby="title-customize" hidden>
     <div class="drawer-handle" aria-hidden="true"></div>
     <div class="drawer-header">
       <div>
-        <h2 id="title-customize" class="drawer-title">Personalizar y compartir</h2>
-        <p class="drawer-subtitle">Moldea el cielo en vivo y genera tu postal.</p>
+        <h2 id="title-customize" class="drawer-title">Escribir en el cielo</h2>
+        <p class="drawer-subtitle">Los cohetes escriben nombres y deseos; manda el link con sobre.</p>
       </div>
       <button type="button" class="drawer-close" data-close-drawer aria-label="Cerrar panel">×</button>
     </div>
 
     <div class="drawer-content">
+      <div class="field-row equal">
+        <div class="field-group">
+          <label for="input-to" class="field-label">Para</label>
+          <input id="input-to" class="field-input" type="text" maxlength="24" value="" autocomplete="off" placeholder="Familia, Ana...">
+        </div>
+        <div class="field-group">
+          <label for="input-from" class="field-label">De (firma)</label>
+          <input id="input-from" class="field-input" type="text" maxlength="24" value="" autocomplete="off" placeholder="Tu nombre">
+        </div>
+      </div>
+
       <div class="field-group">
-        <label for="input-wish" class="field-label">Mensaje principal</label>
-        <input id="input-wish" class="field-input" type="text" maxlength="28" value="Happy New Year" autocomplete="off" placeholder="Happy New Year">
+        <label for="input-wish" class="field-label">Mensaje en fuegos artificiales</label>
+        <input id="input-wish" class="field-input" type="text" maxlength="44" value="Happy New Year" autocomplete="off" placeholder="Feliz Año Nuevo">
         <div class="preset-row">
           <button type="button" class="chip-btn" data-wish-preset="Happy New Year">Happy New Year</button>
           <button type="button" class="chip-btn" data-wish-preset="Feliz Año Nuevo">Feliz Año Nuevo</button>
@@ -194,8 +231,8 @@
           <input id="input-year" class="field-input mono" type="text" maxlength="8" value="2027" autocomplete="off" placeholder="2027">
         </div>
         <div class="field-group">
-          <label for="input-to" class="field-label">Dedicatoria (opcional)</label>
-          <input id="input-to" class="field-input" type="text" maxlength="26" value="" autocomplete="off" placeholder="Para familia...">
+          <span class="field-label">Ráfaga rápida</span>
+          <button type="button" id="btn-drawer-salvo" class="secondary-btn compact">Lanzar salva ×7</button>
         </div>
       </div>
 
@@ -210,12 +247,15 @@
       </div>
 
       <div class="action-stack">
-        <button type="button" id="btn-apply-text" class="primary-btn">Aplicar en el cielo</button>
+        <button type="button" id="btn-apply-text" class="primary-btn">Escribir en el cielo</button>
         <div class="action-row">
           <button type="button" id="btn-copy-link" class="secondary-btn">Copiar link</button>
-          <button type="button" id="btn-share-native" class="secondary-btn">Compartir</button>
+          <a id="btn-share-whatsapp" class="secondary-btn link-btn" href="#" target="_blank" rel="noopener">WhatsApp</a>
         </div>
-        <button type="button" id="btn-capture-png" class="secondary-btn full">Guardar postal PNG</button>
+        <div class="action-row">
+          <button type="button" id="btn-preview-envelope" class="secondary-btn">Probar sobre</button>
+          <button type="button" id="btn-capture-png" class="secondary-btn">Postal PNG</button>
+        </div>
       </div>
     </div>
   </section>
