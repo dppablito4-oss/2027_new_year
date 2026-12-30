@@ -19,6 +19,12 @@ python3 tests/browser.py
 
 Si tienes Chromium del sistema, usa `CHROMIUM=/usr/bin/chromium python3 tests/browser.py`. La prueba intercepta las solicitudes de red, sirve los archivos locales y simula las respuestas del servidor y el reloj. Se prueba el formulario de tres pasos a 320, 390 y 1366 px, el regreso a pasos anteriores, la personalización y la lectura. También se comprueban la apertura, el reintento, el ensayo, la previsualización, la navegación, el foco, el movimiento reducido, las cartas consecutivas, la animación de texto largo y los corazones con respuesta tardía. Se verifica el enlace de WhatsApp sin enviar mensajes y se simula el portapapeles.
 
+## Vista previa en WhatsApp y redes
+
+Las etiquetas Open Graph y Twitter Cards están en el HTML inicial de `index.html`. Las rutas `#/...` comparten la portada porque el navegador no envía el fragmento al servidor. No se incluyen nombres ni contenido de las cartas en las etiquetas.
+
+Para renovar la portada, reemplaza `og-2027.jpg` en la raíz por un JPEG de 1200 × 630 px y menos de 300 000 bytes. Incrementa `?v=1` a `?v=2` en `og:image` y `twitter:image`, y actualiza los dos textos alternativos si cambia la ilustración. GitHub Pages copia el archivo a la raíz del sitio. WhatsApp puede conservar en caché el HTML de enlaces ya compartidos. Para probar una URL nueva, añade la versión antes del fragmento, por ejemplo `https://2027newyear.sypablitodp.site/?v=2#/tu-enlace`.
+
 ## Publicación y datos
 
 GitHub Pages publica los archivos estáticos de `main` mediante `.github/workflows/deploy-pages.yml`. El SQL se mantiene en `supabase/migrations/`. Estas migraciones actualizan la tabla existente `public.ny2027_dedications` del proyecto original.

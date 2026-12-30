@@ -77,6 +77,39 @@ class BrowserTests(unittest.TestCase):
         self.page.goto(BASE + route)
         self.page.wait_for_function("document.querySelector('#relationship-grid').childElementCount > 0")
 
+    def test_static_social_preview(self):
+        # Only the initial HTML is available to link crawlers, even for #/ links.
+        page = self.browser.new_page(java_script_enabled=False)
+        page.route("http://localhost:3333/**", self.serve)
+        page.route("https://**/*", lambda route: route.abort())
+        try:
+            page.goto(BASE + "#/espera")
+            def meta(key):
+                attribute = "property" if key.startswith("og:") else "name"
+                value = page.locator(f'head meta[{attribute}="{key}"]').get_attribute("content")
+                self.assertTrue(value, key)
+                return value
+
+            canonical = "https://" + (ROOT / "CNAME").read_text().strip() + "/"
+            self.assertEqual(meta("og:url"), canonical)
+            self.assertEqual(meta("og:type"), "website")
+            meta("og:site_name")
+            self.assertEqual(meta("twitter:card"), "summary_large_image")
+            for field in ("title", "description", "image", "image:alt"):
+                self.assertEqual(meta("twitter:" + field), meta("og:" + field))
+            image = meta("og:image")
+            self.assertEqual(urlsplit(image)._replace(query="").geturl(), canonical + "og-2027.jpg")
+            self.assertTrue(parse_qs(urlsplit(image).query).get("v"))
+            self.assertEqual(meta("og:image:type"), "image/jpeg")
+            self.assertEqual((meta("og:image:width"), meta("og:image:height")), ("1200", "630"))
+            response = page.goto(image.replace(canonical, BASE))
+            self.assertEqual(response.headers["content-type"], "image/jpeg")
+            self.assertLess(len(response.body()), 300000)
+            expect(page.locator("img")).to_have_js_property("naturalWidth", 1200)
+            expect(page.locator("img")).to_have_js_property("naturalHeight", 630)
+        finally:
+            page.close()
+
     def test_lock_and_retry(self):
         self.visit("#/espera?vista=2027")
         expect(self.page.locator("#btn-ignite-pre")).to_be_visible()
