@@ -68,6 +68,7 @@ class NocturneApp {
       onToggleAudio: () => this.sound.toggle(),
       onEnableAudio: () => this.sound.setEnabled(true),
       onGoHome: () => this.enterHome(),
+      onUnlockDue: (card) => this.refreshLockedCard(card),
       onSignatureSpark: (x, y) => {
         const clampedX = Math.max(24, Math.min(this.width - 24, x));
         const clampedY = Math.max(24, Math.min(this.horizonY - 24, y));
@@ -161,7 +162,7 @@ class NocturneApp {
         this.pyro.writeText(String(sec), col, 0.46, 0, true);
         this.clockSpin = Math.max(0.08, sec / 10);
       },
-      onMidnightFinale: (city, isRehearsal, activeDedication) => {
+      onMidnightFinale: (city, isRehearsal) => {
         this.clockSpin = 0;
         this.codePhase = 'skywrite';
         this.sound.playMidnightBell();
@@ -169,24 +170,6 @@ class NocturneApp {
         this.pyro.setAvoidCenter(false);
         this.pyro.setLively(1.9);
         this.pyro.salvo(9);
-
-        if (activeDedication) {
-          this.pyro.playShow(
-            [
-              { salvo: 9, wait: 0.7 },
-              { words: activeDedication.recipient_name, c: C_GOLD, hold: 2.2 },
-            ],
-            {
-              loop: false,
-              onEnd: () => {
-                this.pyro.setLively(0.9);
-                this.codePhase = 'fireworks';
-                this.ui.showStoryLanding(activeDedication, { showCountdown: false });
-              },
-            }
-          );
-          return;
-        }
 
         const pal = this.getPalette();
         this.pyro.playShow(
@@ -230,7 +213,7 @@ class NocturneApp {
     this.seedSavedWishes();
     this.bindEvents();
     this.applyThemeHorizon();
-    await this.handleRoute();
+    this.handleRoute();
     this.lastFrame = performance.now();
     requestAnimationFrame((t) => this.loop(t));
   }
@@ -245,6 +228,26 @@ class NocturneApp {
     this.codePhase = 'fireworks';
     this.ui.showHomeHero();
     this.pyro.salvo(5);
+  }
+
+  async refreshLockedCard(card) {
+    const token = this.routeToken;
+    try {
+      const fresh = await fetchDedicationBySlug(card.slug);
+      if (token !== this.routeToken || card !== this.ui.activeDedication) return;
+      if (!fresh) return this.ui.showNotFound(card.slug);
+      if (fresh.locked) {
+        this.ui.showLockedDedication(fresh);
+        return;
+      }
+      this.ui.showStoryLanding(fresh);
+      this.pyro.salvo(9);
+      this.sound.playMidnightBell();
+    } catch {
+      if (token !== this.routeToken || card !== this.ui.activeDedication) return;
+      this.ui.nextUnlockCheck = Date.now() + 5000;
+      this.ui.showToast('Sin conexión. Reintentando en 5 segundos…');
+    }
   }
 
   async handleRoute() {
@@ -272,7 +275,10 @@ class NocturneApp {
     if (route.type === 'dedication') {
       this.pyro.setLively(0.5);
       try {
-        const dedication = await fetchDedicationBySlug(route.slug);
+        // A preview uses only the author's in-memory draft from this tab.
+        const preview = this.ui.lastCreated?.slug === route.slug &&
+          (route.forcePost2027 || route.forceAnticipated);
+        const dedication = preview ? this.ui.lastCreated : await fetchDedicationBySlug(route.slug);
         if (token !== this.routeToken) return;
         if (!dedication) {
           this.ui.showNotFound(route.slug);
@@ -283,11 +289,10 @@ class NocturneApp {
         if (dedication.horizon) this.state.horizon = dedication.horizon;
         this.applyThemeHorizon();
 
-        const nowMs = Date.now();
-        const isAfterNewYear = nowMs >= new Date(PERU_2027_ISO).getTime();
-        const isUnlocked = route.forcePost2027 || route.forceAnticipated || nowMs >= new Date(dedication.unlock_at).getTime();
+        const nowMs = preview ? Date.now() : Date.parse(dedication.server_now);
+        const isAfterNewYear = nowMs >= Date.parse(PERU_2027_ISO);
 
-        if (!isUnlocked) {
+        if (dedication.locked) {
           // Locked pre-New-Year state: neon countdown + "Espera al 1 de enero..."
           this.neonView = true;
           this.pyro.setAvoidCenter(true);
@@ -297,7 +302,7 @@ class NocturneApp {
         } else {
           // Full-page vertical AMOLED story landing!
           // Show countdown ONLY if opened before Jan 1 (or forced anticipated preview)
-          const showCountdown = route.forceAnticipated || (!isAfterNewYear && !route.forcePost2027);
+          const showCountdown = preview ? route.forceAnticipated : !isAfterNewYear;
           this.neonView = false;
           this.pyro.setAvoidCenter(true);
           this.pyro.setLively(1.05);

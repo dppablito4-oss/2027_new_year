@@ -1,0 +1,114 @@
+"""Local browser regressions with mock RPCs. Never contacts a remote service."""
+import json
+import mimetypes
+import os
+import unittest
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = "http://localhost:3333/"
+MIDNIGHT = "2027-01-01T05:00:00Z"
+
+
+class BrowserTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+
+    def setUp(self):
+        self.page = self.browser.new_page(viewport={"width": 390, "height": 844},
+                                          has_touch=True, is_mobile=True, timezone_id="America/Lima")
+        self.errors = []
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page.set_default_timeout(4500)
+        self.page.add_init_script("window.now = Date.parse('2026-12-30T17:00:00Z'); Date.now = () => window.now")
+        self.page.route("**/*", self.serve)
+        self.server_time = "2026-12-30T17:00:00Z"
+        self.fail_once = False
+        self.created = []
+        self.headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*",
+                        "Access-Control-Allow-Methods": "POST, OPTIONS"}
+
+    def tearDown(self):
+        self.page.close()
+        self.assertEqual(self.errors, [])
+
+    def serve(self, route):
+        request = route.request
+        url = urlsplit(request.url)
+        if url.hostname == "localhost":
+            path = ROOT / (url.path.lstrip("/") or "index.html")
+            return route.fulfill(path=path, content_type=mimetypes.guess_type(str(path))[0])
+        if not url.hostname.endswith(".supabase.co"):
+            return route.abort()
+        if request.method == "OPTIONS":
+            return route.fulfill(status=204, headers=self.headers)
+        if url.path.endswith("/ny2027_create"):
+            card = request.post_data_json["p_card"]
+            self.created.append(card)
+            return route.fulfill(json={"slug": card["slug"]}, headers=self.headers)
+        if url.path.endswith("/ny2027_add_heart"):
+            return route.fulfill(json=3, headers=self.headers)
+        self.assertEqual(url.path, "/rest/v1/rpc/ny2027_read")
+        if self.fail_once:
+            self.fail_once = False
+            return route.abort()
+        slug = request.post_data_json["p_slug"]
+        locked = slug == "espera" and self.server_time < MIDNIGHT
+        card = dict(slug=slug, recipient_name="Ana" if slug != "otra" else "Eva", sender_name="José",
+                    server_now=self.server_time, unlock_at=MIDNIGHT, locked=locked)
+        if not locked:
+            card.update(letter_body="Carta de prueba", wishes=["Paz"], hearts=12)
+        return route.fulfill(body=json.dumps(card), content_type="application/json", headers=self.headers)
+
+    def visit(self, route=""):
+        self.page.goto(BASE + route)
+        self.page.wait_for_function("document.querySelector('#relationship-grid').childElementCount > 0")
+
+    def test_lock_and_retry(self):
+        self.visit("#/espera?vista=2027")
+        expect(self.page.locator("#btn-ignite-pre")).to_be_visible()
+        self.page.locator("#btn-rehearse").click()
+        self.page.keyboard.press("r")
+        self.page.evaluate("now += 12000")
+        self.assertFalse(self.page.evaluate("document.body.classList.contains('rehearsing')"))
+        expect(self.page.locator("#story-landing")).to_be_hidden()
+        self.fail_once = True
+        self.page.evaluate("now = Date.parse('2027-01-01T05:00:01Z')")
+        expect(self.page.locator("#toast")).to_contain_text("Reintentando")
+        self.server_time = MIDNIGHT
+        self.page.evaluate("now += 6000")
+        expect(self.page.locator("#story-landing")).to_be_visible()
+        expect(self.page.locator("#story-recipient")).to_have_text("Ana")
+
+    def create(self, name):
+        self.page.fill("#input-to", name)
+        self.page.fill("#input-from", "José")
+        self.page.fill("#input-letter", "Querida " + name)
+        self.page.click("#btn-save-dedication")
+        expect(self.page.locator("#btn-result-copy")).to_be_visible()
+
+    def test_author_preview(self):
+        self.visit()
+        self.page.click("#btn-customize")
+        self.page.click("#unlock-midnight")
+        self.create("Ana")
+        self.assertFalse(self.created[0]["open_now"])
+        self.page.click("#btn-result-open")
+        expect(self.page.locator("#story-landing")).to_be_visible()
+        self.page.locator("#story-letter-section").scroll_into_view_if_needed()
+        self.page.click("#btn-skip-typing")
+        expect(self.page.locator("#story-typewriter")).to_have_text("Querida Ana")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

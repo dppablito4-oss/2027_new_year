@@ -53,7 +53,7 @@ export class UIController {
     this.rehearseTargetMs = null;
     this.rehearseLastSec = null;
     this.lastLiveMidnightFired = {};
-    this.dedicationUnlockedFired = {};
+    this.lastCreated = null;
 
     this.el = {
       cdPill: document.getElementById('countdown-pill'),
@@ -579,12 +579,13 @@ export class UIController {
         wishes: this.selectedTimelineWishes,
         theme: this.state.theme,
         horizon: this.state.horizon,
-        unlock_at: this.unlockNowChoice ? new Date(Date.now() - 1000).toISOString() : PERU_2027_ISO,
+        open_now: this.unlockNowChoice,
       });
 
+      this.lastCreated = created;
       this.lastCreatedUrl = buildDedicationUrl(created.slug);
       this.el.resultUrl.textContent = this.lastCreatedUrl;
-      this.el.btnResultWa.href = buildDedicationWhatsAppUrl(created, this.unlockNowChoice);
+      this.el.btnResultWa.href = buildDedicationWhatsAppUrl(created, created.open_now);
       this.el.btnResultPre.href = `#/${encodeURIComponent(created.slug)}?vista=anticipada`;
       this.el.btnResultOpen.href = `#/${encodeURIComponent(created.slug)}?vista=2027`;
       this.el.dedicationForm.hidden = true;
@@ -862,6 +863,8 @@ export class UIController {
 
   showLockedDedication(dedication) {
     this.activeDedication = dedication;
+    this.serverOffset = Date.parse(dedication.server_now) - Date.now();
+    this.nextUnlockCheck = 0;
     this.exitStoryMode();
     this.hideAllOverlays();
     this.el.neonRecipient.textContent = `Para ${dedication.recipient_name}`;
@@ -1117,6 +1120,10 @@ export class UIController {
 
   /* ==================== Live Countdown & Rehearsal ==================== */
   startRehearse10s() {
+    if (this.activeDedication) {
+      this.showToast('El ensayo está disponible en Inicio');
+      return;
+    }
     this.exitStoryMode();
     this.closeAllDrawers();
     this.hideAllOverlays();
@@ -1179,7 +1186,7 @@ export class UIController {
         } else if (leftSec <= 0) {
           this.rehearseTargetMs = null;
           document.body.classList.remove('rehearsing');
-          this.cb.onMidnightFinale(city, true, this.activeDedication);
+          this.cb.onMidnightFinale(city, true, null);
         }
       }
       return;
@@ -1200,17 +1207,14 @@ export class UIController {
       return;
     }
 
-    // Locked pre-2027 dedication waiting for midnight
-    if (this.activeDedication && !document.body.classList.contains('story-mode')) {
-      const diffD = new Date(this.activeDedication.unlock_at).getTime() - Date.now();
-      if (diffD <= 0) {
-        if (!this.dedicationUnlockedFired[this.activeDedication.slug]) {
-          this.dedicationUnlockedFired[this.activeDedication.slug] = true;
-          this.cb.onMidnightFinale(city, false, this.activeDedication);
-        }
-      } else {
-        this.el.neonTimer.classList.remove('is-live');
-        this.el.neonTimer.textContent = this.formatNeon(diffD);
+    if (this.activeDedication?.locked) {
+      const now = Date.now();
+      const remaining = Date.parse(this.activeDedication.unlock_at) - now - this.serverOffset;
+      this.el.neonTimer.classList.remove('is-live');
+      this.el.neonTimer.textContent = remaining > 0 ? this.formatNeon(remaining) : 'Abriendo…';
+      if (remaining <= 0 && now >= this.nextUnlockCheck) {
+        this.nextUnlockCheck = Infinity;
+        this.cb.onUnlockDue(this.activeDedication);
       }
       return;
     }

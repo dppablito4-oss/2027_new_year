@@ -1,7 +1,7 @@
 /**
  * Nocturne 2027 — Supabase REST Client (v2).
  * Uses publishable key strictly via `apikey` header on `public.ny2027_dedications`.
- * Auto-appends a 6-character collision-proof hash to every custom URL.
+ * Auto-appends a 6-character random hash to every custom URL.
  */
 
 import { composeUniqueSlug, generateShortHash } from './config.js';
@@ -24,17 +24,14 @@ export async function fetchDedicationBySlug(slug) {
   const clean = String(slug || '').trim().toLowerCase();
   if (!isValidSlug(clean)) return null;
 
-  const cols =
-    'slug,recipient_name,sender_name,relationship,pre_greeting,headline,letter_body,wishes,theme,horizon,unlock_at,hearts,created_at';
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/ny2027_dedications?select=${cols}&slug=eq.${encodeURIComponent(clean)}&limit=1`,
-    { headers: baseHeaders() }
-  );
-  if (!res.ok) {
-    throw new Error('No se pudo cargar la dedicatoria.');
-  }
-  const rows = await res.json();
-  return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ny2027_read`, {
+    method: 'POST',
+    headers: baseHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ p_slug: clean }),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!res.ok) throw new Error('No se pudo cargar la dedicatoria.');
+  return res.json();
 }
 
 function sanitizeWishes(list) {
@@ -42,17 +39,16 @@ function sanitizeWishes(list) {
   return list
     .map((w) => String(w || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 140))
     .filter(Boolean)
-    .slice(0, 12);
+    .slice(0, 10);
 }
 
 async function insertRow(body) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/ny2027_dedications`, {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ny2027_create`, {
     method: 'POST',
     headers: baseHeaders({
       'Content-Type': 'application/json',
-      Prefer: 'return=representation',
     }),
-    body: JSON.stringify(body),
+    body: JSON.stringify({ p_card: body }),
   });
   const data = await res.json().catch(() => null);
   return { res, data };
@@ -74,7 +70,7 @@ export async function createDedication(payload) {
     wishes: sanitizeWishes(payload.wishes),
     theme: payload.theme || 'electric',
     horizon: payload.horizon || 'citadel',
-    unlock_at: payload.unlock_at || '2027-01-01T05:00:00Z',
+    open_now: payload.open_now === true,
   };
 
   let { res, data } = await insertRow({ ...baseBody, slug });
@@ -86,10 +82,10 @@ export async function createDedication(payload) {
   }
 
   if (!res.ok) {
-    throw new Error((data && data.message) || 'No se pudo guardar la dedicatoria.');
+    throw new Error(res.status === 429 ? 'Espera unos minutos antes de crear otra carta.' : 'No se pudo guardar la dedicatoria.');
   }
 
-  return Array.isArray(data) ? data[0] : data;
+  return { ...baseBody, slug: data.slug };
 }
 
 export async function sendDedicationHeart(slug) {
