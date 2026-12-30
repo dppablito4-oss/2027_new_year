@@ -17,7 +17,7 @@ python3 -m playwright install chromium
 python3 tests/browser.py
 ```
 
-Si tienes Chromium del sistema, usa `CHROMIUM=/usr/bin/chromium python3 tests/browser.py`. La prueba intercepta las solicitudes de red, sirve los archivos locales y simula las respuestas del servidor y el reloj. Cubre apertura, reintento, ensayo, previsualización, navegación, foco, movimiento reducido, cartas consecutivas, animación de texto largo y corazones con respuesta tardía.
+Si tienes Chromium del sistema, usa `CHROMIUM=/usr/bin/chromium python3 tests/browser.py`. La prueba intercepta las solicitudes de red, sirve los archivos locales y simula las respuestas del servidor y el reloj. Se prueba el formulario de tres pasos a 320, 390 y 1366 px, el regreso a pasos anteriores, la personalización y la lectura. También se comprueban la apertura, el reintento, el ensayo, la previsualización, la navegación, el foco, el movimiento reducido, las cartas consecutivas, la animación de texto largo y los corazones con respuesta tardía. Se verifica el enlace de WhatsApp sin enviar mensajes y se simula el portapapeles.
 
 ## Publicación y datos
 

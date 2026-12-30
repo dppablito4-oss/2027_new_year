@@ -4,7 +4,7 @@ import mimetypes
 import os
 import unittest
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import sync_playwright, expect
 
@@ -25,8 +25,11 @@ class BrowserTests(unittest.TestCase):
         cls.playwright.stop()
 
     def setUp(self):
-        self.page = self.browser.new_page(viewport={"width": 390, "height": 844},
-                                          has_touch=True, is_mobile=True, timezone_id="America/Lima")
+        self.open_page()
+
+    def open_page(self, width=390, height=844, mobile=True):
+        self.page = self.browser.new_page(viewport={"width": width, "height": height},
+                                          has_touch=mobile, is_mobile=mobile, timezone_id="America/Lima")
         self.errors = []
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
         self.page.set_default_timeout(4500)
@@ -77,7 +80,8 @@ class BrowserTests(unittest.TestCase):
     def test_lock_and_retry(self):
         self.visit("#/espera?vista=2027")
         expect(self.page.locator("#btn-ignite-pre")).to_be_visible()
-        self.page.locator("#btn-rehearse").click()
+        self.page.click("#btn-more")
+        self.page.click("#btn-rehearse")
         self.page.keyboard.press("r")
         self.page.evaluate("now += 12000")
         self.assertFalse(self.page.evaluate("document.body.classList.contains('rehearsing')"))
@@ -90,22 +94,130 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator("#story-landing")).to_be_visible()
         expect(self.page.locator("#story-recipient")).to_have_text("Ana")
 
-    def create(self, name):
+    def create(self, name, scheduled=False, wish=None, letter=None):
         self.page.fill("#input-to", name)
         self.page.fill("#input-from", "José")
-        self.page.fill("#input-letter", "Querida " + name)
+        self.page.click("#btn-save-dedication")
+        self.page.fill("#input-letter", letter or "Querida " + name)
+        if wish:
+            self.page.fill("#input-custom-wish", wish)
+            self.page.click("#btn-add-custom-wish")
+        self.page.click("#btn-save-dedication")
+        if scheduled:
+            self.page.click("#unlock-midnight")
         self.page.click("#btn-save-dedication")
         expect(self.page.locator("#btn-result-copy")).to_be_visible()
 
     def test_author_preview(self):
         self.visit()
         self.page.click("#btn-customize")
-        self.page.click("#unlock-midnight")
-        self.create("Ana")
+        self.create("Ana", scheduled=True)
         self.assertFalse(self.created[0]["open_now"])
         self.page.click("#btn-result-open")
         expect(self.page.locator("#story-landing")).to_be_visible()
-        self.page.locator("#story-letter-section").scroll_into_view_if_needed()
+        self.page.click("#btn-read-letter")
+        self.page.click("#btn-skip-typing")
+        expect(self.page.locator("#story-typewriter")).to_have_text("Querida Ana")
+        self.page.click("#btn-mode-neon")
+        expect(self.page.locator("#btn-result-wa")).to_be_visible()
+        self.assertEqual(len(self.created), 1)
+
+    def test_small_screen_creator(self):
+        page = self.page
+        page.set_viewport_size({"width": 320, "height": 568})
+        self.visit()
+        self.assertGreaterEqual(page.locator("#btn-customize").bounding_box()["height"], 48)
+        page.click("#btn-customize")
+        expect(page.locator("#step-track .filled")).to_have_count(1)
+        page.fill("#input-to", "  ")
+        page.click("#btn-save-dedication")
+        expect(page.locator("#input-to")).to_be_focused()
+        page.fill("#input-to", "Ana")
+        page.fill("#input-from", "José")
+        page.click("#btn-save-dedication")
+        page.click("#btn-save-dedication")
+        expect(page.locator("#input-letter")).to_be_focused()
+        page.fill("#input-letter", "Te espero en Lima")
+        page.fill("#input-custom-wish", "Correr la maratón")
+        page.click("#btn-save-dedication")
+        page.click("#unlock-midnight")
+        page.click(".personalize summary")
+        page.click('[data-palette-id="gold"]')
+        horizon = page.locator("[data-horizon-id]").last
+        horizon.click()
+        page.fill("#input-slug", "Nuestra carta")
+        page.click("#btn-previous")
+        page.click("#btn-previous")
+        page.click('[data-rel-id="amigos"]')
+        page.click("#btn-save-dedication")
+        expect(page.locator("#input-letter")).to_have_value("Te espero en Lima")
+        page.click("#btn-save-dedication")
+        expect(page.locator("#unlock-midnight")).to_have_attribute("aria-checked", "true")
+        expect(page.locator("#input-slug")).to_have_value("Nuestra carta")
+        expect(page.locator('[data-palette-id="gold"]')).to_have_attribute("aria-checked", "true")
+        self.assertTrue(page.locator(".creator .drawer-content").evaluate("el => el.scrollWidth <= el.clientWidth"))
+        page.click("#btn-save-dedication")
+        expect(page.locator("#result-timing")).to_contain_text("medianoche, hora de Lima")
+        self.assertEqual(len(self.created), 1)
+        card = self.created[0]
+        self.assertIn("Correr la maratón", card["wishes"])
+        self.assertTrue(card["slug"].startswith("nuestra-carta-"))
+        self.assertEqual(card["theme"], "gold")
+        self.assertEqual(card["horizon"], horizon.get_attribute("data-horizon-id"))
+        self.assertFalse(card["open_now"])
+        self.assertTrue(page.locator(".creator .drawer-content").evaluate("el => el.scrollWidth <= el.clientWidth"))
+
+    def test_mobile_canvas_pause(self):
+        page = self.page
+        self.visit()
+        page.evaluate("""() => {
+            const ctx = document.querySelector('#stage-canvas').getContext('2d');
+            const draw = ctx.drawImage.bind(ctx);
+            window.draws = 0;
+            ctx.drawImage = (...args) => { window.draws++; return draw(...args); };
+        }""")
+        page.wait_for_function("window.draws > 0")
+        page.click("#btn-customize")
+        page.evaluate("window.draws = 0")
+        page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        self.assertEqual(page.evaluate("window.draws"), 0)
+        page.keyboard.press("Escape")
+        expect(page.locator("#btn-customize")).to_be_focused()
+        page.wait_for_function("window.draws > 0")
+
+    def test_sharing(self):
+        page = self.page
+        self.visit()
+        page.evaluate("navigator.clipboard.writeText = async text => {window.copied = text}")
+        page.click("#btn-customize")
+        self.create("Ana", scheduled=True)
+        link = BASE + "#/" + self.created[0]["slug"]
+        wa = urlsplit(page.get_attribute("#btn-result-wa", "href"))
+        self.assertEqual(wa.hostname, "wa.me")
+        message = parse_qs(wa.query)["text"][0]
+        self.assertTrue(message.endswith(link))
+        self.assertIn("medianoche, hora de Lima", message)
+        page.click("#btn-result-copy")
+        self.assertEqual(page.evaluate("window.copied"), link)
+        page.click("#btn-result-pre")
+        expect(page.locator("#story-countdown-wrap")).to_be_visible()
+        page.click("#btn-mode-neon")
+        expect(page.locator("#result-url")).to_have_text(link)
+
+    def test_desktop_creator(self):
+        self.page.close()
+        self.open_page(1366, 768, mobile=False)
+        self.visit()
+        self.page.click("#btn-customize")
+        expect(self.page.locator("#drawer-customize")).to_have_css("opacity", "1")
+        expect(self.page.locator("#neon-hero")).to_have_css("opacity", "0")
+        dialog = self.page.locator("#drawer-customize").bounding_box()
+        self.assertLess(dialog["width"], 768)
+        self.assertAlmostEqual(dialog["x"] + dialog["width"] / 2, 683, delta=2)
+        self.create("Ana")
+        expect(self.page.locator("#result-timing")).to_have_text("Ya se puede abrir.")
+        self.page.click("#btn-result-open")
+        self.page.click("#btn-read-letter")
         self.page.click("#btn-skip-typing")
         expect(self.page.locator("#story-typewriter")).to_have_text("Querida Ana")
 
@@ -113,10 +225,7 @@ class BrowserTests(unittest.TestCase):
         self.visit()
         self.page.click("#btn-customize")
         self.page.click('[data-rel-id="amigos"]')
-        self.page.fill("#input-custom-wish", "Privado")
-        self.page.click("#btn-add-custom-wish")
-        self.page.click("#unlock-midnight")
-        self.create("Ana")
+        self.create("Ana", scheduled=True, wish="Privado")
         self.page.click("#btn-result-new")
         for field in ("to", "from", "letter", "custom-wish", "slug"):
             expect(self.page.locator("#input-" + field)).to_have_value("")
@@ -129,13 +238,13 @@ class BrowserTests(unittest.TestCase):
     def test_hidden_dock(self):
         self.visit("#/abierta")
         expect(self.page.locator("#story-landing")).to_be_visible()
-        expect(self.page.locator("#btn-rehearse")).to_be_hidden()
+        expect(self.page.locator("#btn-more")).to_be_hidden()
         self.page.touchscreen.tap(195, 816)
         expect(self.page.locator("#story-landing")).to_be_visible()
         self.page.keyboard.press("n")
-        expect(self.page.locator("#btn-rehearse")).to_be_visible()
+        expect(self.page.locator("#btn-more")).to_be_visible()
         self.page.keyboard.press("h")
-        expect(self.page.locator("#btn-rehearse")).to_be_hidden()
+        expect(self.page.locator("#btn-more")).to_be_hidden()
 
     def test_navigation(self):
         self.visit("#/%")
@@ -180,12 +289,13 @@ class BrowserTests(unittest.TestCase):
     def test_reduced_motion(self):
         self.page.emulate_media(reduced_motion="reduce")
         self.visit("#/abierta")
-        self.page.locator("#story-letter-section").scroll_into_view_if_needed()
+        self.page.click("#btn-read-letter")
         expect(self.page.locator("#story-typewriter")).to_have_text("Carta de prueba")
         expect(self.page.locator("#btn-skip-typing")).to_be_hidden()
 
     def test_home_rehearsal(self):
         self.visit()
+        self.page.click("#btn-more")
         self.page.click("#btn-rehearse")
         expect(self.page.locator("body")).to_have_class("rehearsing")
         self.page.evaluate("now += 11000")
@@ -195,14 +305,12 @@ class BrowserTests(unittest.TestCase):
     def test_long_letter(self):
         self.visit()
         self.page.click("#btn-customize")
-        self.page.fill("#input-to", "Ana")
-        self.page.fill("#input-from", "José")
-        self.page.fill("#input-letter", "A" * 2000)
-        self.page.click("#btn-save-dedication")
+        self.create("Ana", letter="A" * 2000)
         self.page.click("#btn-result-open")
-        self.page.locator("#story-letter-section").scroll_into_view_if_needed()
+        self.page.click("#btn-read-letter")
         expect(self.page.locator("#btn-skip-typing")).to_be_visible()
         expect(self.page.locator("#story-typewriter")).to_have_text("A" * 2000, timeout=13000)
+        expect(self.page.locator("#btn-skip-typing")).to_be_hidden()
 
 
 if __name__ == "__main__":

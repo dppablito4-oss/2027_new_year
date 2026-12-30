@@ -452,6 +452,11 @@ class NocturneApp {
     }, { passive: true });
 
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.ui.activeDrawer) {
+        this.ui.closeAllDrawers();
+        return;
+      }
+      if (this.ui.activeDrawer || e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = document.activeElement ? document.activeElement.tagName : '';
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.code === 'Space' && tag === 'BODY' && !document.body.classList.contains('story-mode')) {
@@ -477,6 +482,12 @@ class NocturneApp {
   loop(now) {
     const rawDt = (now - this.lastFrame) / 1000;
     this.lastFrame = now;
+    // The opaque mobile form covers the sky. Keep the postcard and timed shows live.
+    if (this.tier.isMobile && this.ui.activeDrawer === 'customize' &&
+        this.ui.creatorStep < 2 && this.codePhase === 'fireworks') {
+      requestAnimationFrame((t) => this.loop(t));
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
     this.time += dt;
 

@@ -38,6 +38,7 @@ export class UIController {
     this.selectedTimelineWishes = [];
     this.showGeneralWishes = false;
     this.unlockNowChoice = true; // default: Anticipado (abrir ya) so users can share immediately
+    this.creatorStep = 0;
     this.draft = {};
     this.currentHash = generateShortHash(6);
     this.lastCreatedUrl = '';
@@ -73,7 +74,7 @@ export class UIController {
       storyRecipient: document.getElementById('story-recipient'),
       storyCountdownWrap: document.getElementById('story-countdown-wrap'),
       storyTimer: document.getElementById('story-timer'),
-      storyScrollCue: document.getElementById('story-scroll-cue'),
+      btnReadLetter: document.getElementById('btn-read-letter'),
       storyLetterSection: document.getElementById('story-letter-section'),
       storyEnvelopeSvg: document.getElementById('story-envelope-svg'),
       storySalutation: document.getElementById('story-salutation'),
@@ -124,10 +125,20 @@ export class UIController {
       codeTelemetry: document.getElementById('code-telemetry'),
 
       scrim: document.getElementById('drawer-scrim'),
+      drawerMore: document.getElementById('drawer-more'),
+      btnMore: document.getElementById('btn-more'),
       drawerCustomize: document.getElementById('drawer-customize'),
       drawerWishes: document.getElementById('drawer-wishes'),
       drawerWorld: document.getElementById('drawer-world'),
 
+      creatorTitle: document.getElementById('title-customize'),
+      creatorActions: document.getElementById('creator-actions'),
+      creatorSteps: document.querySelectorAll('.creator-step'),
+      stepLabel: document.getElementById('step-label'),
+      stepTrack: document.getElementById('step-track'),
+      btnPrevious: document.getElementById('btn-previous'),
+      resultTiming: document.getElementById('result-timing'),
+      resultRecipient: document.getElementById('result-recipient'),
       dedicationResult: document.getElementById('dedication-result'),
       resultUrl: document.getElementById('result-url'),
       btnResultCopy: document.getElementById('btn-result-copy'),
@@ -179,6 +190,7 @@ export class UIController {
     };
 
     this.initControls();
+    this.showCreatorStep(0);
     this.selectRelationship('novios', true);
     this.syncFromState();
     this.renderWishList();
@@ -191,13 +203,22 @@ export class UIController {
   initControls() {
     this.el.cdPill.addEventListener('click', () => this.toggleDrawer('world'));
     this.el.btnAudio.addEventListener('click', () => this.toggleAudioUI());
-    this.el.btnCode.addEventListener('click', () => this.toggleCodePanel());
+    this.el.btnMore.addEventListener('click', () => this.toggleDrawer('more'));
+    this.el.btnCode.addEventListener('click', () => {
+      this.closeAllDrawers();
+      this.toggleCodePanel();
+      if (!this.el.codePanel.hidden) this.el.btnCloseCode.focus();
+    });
     this.el.btnCloseCode.addEventListener('click', () => this.toggleCodePanel(false));
     this.el.btnZen.addEventListener('click', () => this.setZenMode(true));
     this.el.btnExitZen.addEventListener('click', () => this.setZenMode(false));
 
     // Dock
-    this.el.btnModeNeon.addEventListener('click', () => this.cb.onGoHome());
+    this.el.btnModeNeon.addEventListener('click', () => {
+      const preview = this.lastCreated && this.activeDedication === this.lastCreated;
+      this.cb.onGoHome();
+      if (preview) this.toggleDrawer('customize');
+    });
     this.el.btnCustomize.addEventListener('click', () => this.toggleDrawer('customize'));
     this.el.btnRehearse.addEventListener('click', () => {
       this.closeAllDrawers();
@@ -219,7 +240,15 @@ export class UIController {
     });
 
     // Story landing controls
-    this.el.btnSkipTyping.addEventListener('click', () => this.finishTypingNow());
+    this.el.btnReadLetter.addEventListener('click', () => {
+      this.el.storyLetterSection.scrollIntoView({ block: 'start' });
+      const target = this.el.btnSkipTyping.hidden ? this.el.storySalutation : this.el.btnSkipTyping;
+      target.focus({ preventScroll: true });
+    });
+    this.el.btnSkipTyping.addEventListener('click', () => {
+      this.finishTypingNow();
+      this.el.storySalutation.focus({ preventScroll: true });
+    });
     this.el.btnSendHeart.addEventListener('click', () => this.handleSendHeart());
     this.el.btnCreateOwn.addEventListener('click', () => {
       this.cb.onGoHome();
@@ -297,6 +326,7 @@ export class UIController {
       name.textContent = pal.name;
       btn.append(swatches, name);
       btn.addEventListener('click', () => {
+        this.draft.customTheme = true;
         this.cb.onSelectTheme(pal.id);
         this.state = this.cb.getState();
         this.syncFromState();
@@ -356,12 +386,13 @@ export class UIController {
     this.el.unlockNow.addEventListener('click', () => this.setUnlockChoice(true));
     this.el.unlockMidnight.addEventListener('click', () => this.setUnlockChoice(false));
 
+    this.el.btnPrevious.addEventListener('click', () => this.showCreatorStep(this.creatorStep - 1));
     this.el.dedicationForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      this.handleCreateDedication();
+      this.advanceCreator();
     });
 
-    this.el.btnResultCopy.addEventListener('click', () => this.copyText(this.lastCreatedUrl, 'Link copiado'));
+    this.el.btnResultCopy.addEventListener('click', () => this.copyText(this.lastCreatedUrl, 'Enlace copiado'));
     this.el.btnResultPre.addEventListener('click', () => this.closeAllDrawers());
     this.el.btnResultOpen.addEventListener('click', () => this.closeAllDrawers());
     this.el.btnResultNew.addEventListener('click', () => this.resetCreatorForm());
@@ -417,6 +448,8 @@ export class UIController {
   /* ==================== Creator Helpers ==================== */
   selectRelationship(relId, silent = false) {
     const preset = RELATIONSHIP_PRESETS[relId] || RELATIONSHIP_PRESETS.novios;
+    const previous = RELATIONSHIP_PRESETS[this.selectedRelationship];
+    const changed = this.selectedRelationship !== preset.id;
     this.selectedRelationship = preset.id;
     this.showGeneralWishes = false;
     this.el.btnToggleGeneralWishes.textContent = 'Ver generales';
@@ -426,16 +459,15 @@ export class UIController {
     });
 
     // Apply matching color theme & sample wishes on interactive click
-    if (!silent) {
-      this.cb.onSelectTheme(preset.defaultTheme);
-      this.state = this.cb.getState();
-      this.syncFromState();
-      if (!this.el.inputLetter.value.trim()) {
+    if (!silent && changed) {
+      if (!this.draft.customTheme) this.cb.onSelectTheme(preset.defaultTheme);
+      if (!this.el.inputLetter.value.trim() || this.el.inputLetter.value === previous?.sampleLetter) {
         this.el.inputLetter.value = preset.sampleLetter;
         this.el.letterCharCount.textContent = `${preset.sampleLetter.length} / 2000`;
       }
-      this.selectedTimelineWishes = preset.wishes.slice(0, 3);
-    } else if (this.selectedTimelineWishes.length === 0) {
+      const custom = this.selectedTimelineWishes.filter(wish => !previous.wishes.includes(wish));
+      this.selectedTimelineWishes = [...new Set([...custom, ...preset.wishes.slice(0, 3)])].slice(0, MAX_TIMELINE_WISHES);
+    } else if (silent && this.selectedTimelineWishes.length === 0) {
       this.selectedTimelineWishes = preset.wishes.slice(0, 3);
     }
 
@@ -495,12 +527,11 @@ export class UIController {
     this.selectedTimelineWishes.forEach((text, i) => {
       const pill = document.createElement('span');
       pill.className = 'sel-wish-pill';
-      const short = text.length > 34 ? `${text.slice(0, 32)}…` : text;
       const label = document.createElement('span');
-      label.textContent = short;
+      label.textContent = text;
       const rm = document.createElement('button');
       rm.type = 'button';
-      rm.setAttribute('aria-label', 'Quitar deseo');
+      rm.setAttribute('aria-label', `Quitar deseo: ${text}`);
       rm.textContent = '×';
       rm.addEventListener('click', () => {
         this.selectedTimelineWishes.splice(i, 1);
@@ -525,32 +556,60 @@ export class UIController {
     this.el.unlockMidnight.setAttribute('aria-checked', String(!this.unlockNowChoice));
   }
 
+  showCreatorStep(step) {
+    this.creatorStep = step;
+    const { creatorSteps, creatorTitle, btnPrevious, btnSaveDedication, stepLabel, stepTrack } = this.el;
+    const done = step === creatorSteps.length;
+    this.el.btnCustomize.querySelector('span').textContent = done ? 'Mi dedicatoria' : 'Crear dedicatoria';
+    this.el.dedicationForm.hidden = done;
+    this.el.dedicationResult.hidden = !done;
+    this.el.creatorActions.hidden = done;
+    stepLabel.hidden = done;
+    stepTrack.hidden = done;
+    creatorTitle.textContent = done ? 'Tu dedicatoria está lista' : creatorSteps[step].dataset.title;
+    if (!done) {
+      stepLabel.textContent = `Paso ${step + 1} de ${creatorSteps.length}`;
+      creatorSteps.forEach((section, index) => { section.hidden = index !== step; });
+      Array.from(stepTrack.children).forEach((bar, index) => bar.classList.toggle('filled', index <= step));
+      btnPrevious.hidden = step === 0;
+      btnSaveDedication.textContent = step === creatorSteps.length - 1 ? 'Crear dedicatoria' : 'Continuar';
+    }
+    this.el.drawerCustomize.querySelector('.drawer-content').scrollTop = 0;
+    if (this.activeDrawer === 'customize') creatorTitle.focus({ preventScroll: true });
+  }
+
+  advanceCreator() {
+    if (this.el.btnSaveDedication.disabled || this.el.dedicationForm.hidden) return;
+    const step = this.el.creatorSteps[this.creatorStep];
+    const missing = Array.from(step.querySelectorAll('[required]')).find(field => !field.value.trim());
+    if (missing) {
+      missing.focus();
+      missing.setCustomValidity('Completa este campo para continuar.');
+      missing.reportValidity();
+      missing.setCustomValidity('');
+      return;
+    }
+    if (this.creatorStep === 1 && this.el.inputCustomWish.value.trim()) {
+      this.addCustomTimelineWish();
+      if (this.el.inputCustomWish.value.trim()) return;
+    }
+    if (this.creatorStep < this.el.creatorSteps.length - 1) {
+      this.showCreatorStep(this.creatorStep + 1);
+      return;
+    }
+    this.handleCreateDedication();
+  }
+
   async handleCreateDedication() {
-    if (this.el.btnSaveDedication.disabled) return;
     const recipient = this.el.inputTo.value.trim();
     const sender = this.el.inputFrom.value.trim();
     const letter = this.el.inputLetter.value.trim();
     const preset = RELATIONSHIP_PRESETS[this.selectedRelationship] || RELATIONSHIP_PRESETS.novios;
-
-    if (!recipient) {
-      this.showToast('Escribe para quién es la dedicatoria');
-      this.el.inputTo.focus();
-      return;
-    }
-    if (!sender) {
-      this.showToast('Escribe tu nombre en "De"');
-      this.el.inputFrom.focus();
-      return;
-    }
-    if (!letter) {
-      this.showToast('Escribe tu cartita o usa una plantilla');
-      this.el.inputLetter.focus();
-      return;
-    }
-
     const finalSlug = this.updateSlugPreview();
     const draft = this.draft;
     this.el.btnSaveDedication.disabled = true;
+    this.el.btnPrevious.disabled = true;
+    this.el.dedicationForm.inert = true;
     this.el.btnSaveDedication.textContent = 'Guardando...';
 
     try {
@@ -574,24 +633,30 @@ export class UIController {
       this.lastCreated = created;
       this.lastCreatedUrl = buildDedicationUrl(created.slug);
       this.el.resultUrl.textContent = this.lastCreatedUrl;
-      this.el.btnResultWa.href = buildDedicationWhatsAppUrl(created, created.open_now);
+      this.el.btnResultWa.href = buildDedicationWhatsAppUrl(created);
       this.el.btnResultPre.href = `#/${encodeURIComponent(created.slug)}?vista=anticipada`;
       this.el.btnResultOpen.href = `#/${encodeURIComponent(created.slug)}?vista=2027`;
-      this.el.dedicationForm.hidden = true;
-      this.el.dedicationResult.hidden = false;
-      this.showToast('¡Dedicatoria lista con URL única!');
+      this.el.resultRecipient.textContent = `Para ${created.recipient_name}`;
+      const newYear = Date.now() >= Date.parse(PERU_2027_ISO);
+      this.el.resultTiming.textContent = created.open_now || newYear
+        ? 'Ya se puede abrir.'
+        : 'Se abre el 1 de enero a medianoche, hora de Lima.';
+      this.el.btnResultPre.hidden = newYear;
+      this.showCreatorStep(this.el.creatorSteps.length);
       this.cb.onQuickSalvo();
     } catch (err) {
       this.showToast(err && err.message ? err.message : 'Error al guardar');
     } finally {
+      this.el.dedicationForm.inert = false;
+      this.el.btnPrevious.disabled = false;
       this.el.btnSaveDedication.disabled = false;
-      this.el.btnSaveDedication.textContent = 'Crear dedicatoria';
+      if (draft === this.draft) this.el.btnSaveDedication.textContent = 'Crear dedicatoria';
     }
   }
 
   resetCreatorForm() {
-    this.el.dedicationResult.hidden = true;
-    this.el.dedicationForm.hidden = false;
+    this.showCreatorStep(0);
+    this.el.dedicationForm.querySelectorAll('details').forEach(details => { details.open = false; });
     this.currentHash = generateShortHash(6);
     this.draft = {};
     this.el.dedicationForm.reset();
@@ -607,7 +672,6 @@ export class UIController {
     this.cb.onSelectTheme('electric');
     this.cb.onSelectHorizon('citadel');
     this.syncFromState();
-    this.el.drawerCustomize.querySelector('.drawer-content').scrollTop = 0;
     this.el.letterCharCount.textContent = '0 / 2000';
     this.updateSlugPreview();
   }
@@ -646,7 +710,6 @@ export class UIController {
       : (dedication.headline || 'Feliz Año Nuevo 2027');
     this.el.storyRecipient.textContent = dedication.recipient_name;
     this.el.storyCountdownWrap.hidden = !showCountdown;
-    this.el.storyScrollCue.hidden = false;
 
     // Reset envelope & handwriting state
     this.el.storyEnvelopeSvg.classList.remove('is-open');
@@ -655,7 +718,7 @@ export class UIController {
     this.fullLetterText = dedication.letter_body || '';
     this.el.storyTypewriter.textContent = '';
     this.el.typewriterCursor.classList.remove('done');
-    this.el.btnSkipTyping.hidden = true;
+    this.el.btnSkipTyping.hidden = false;
     this.el.storySignature.textContent = `— ${dedication.sender_name}`;
     this.el.storySignatureWrap.classList.remove('visible', 'is-sparked');
     this.el.landHeartsCount.textContent = String(dedication.hearts || 0);
@@ -692,13 +755,13 @@ export class UIController {
     const envObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting && !letterStarted) {
+          if (entry.isIntersecting && !letterStarted && !this.el.btnSkipTyping.hidden) {
             letterStarted = true;
             this.el.storyEnvelopeSvg.classList.add('is-open');
             this.letterDelay = setTimeout(() => {
               this.el.storySalutation.classList.add('visible');
               this.startCursiveTypewriter(this.fullLetterText);
-            }, 950);
+            }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 950);
             envObserver.disconnect();
           }
         });
@@ -755,7 +818,7 @@ export class UIController {
     }
     this.el.btnSkipTyping.hidden = false;
     this.el.typewriterCursor.classList.remove('done');
-    const duration = Math.min(11500, Math.max(2400, text.length * 42));
+    const duration = Math.min(9000, Math.max(2400, text.length * 42));
     const start = performance.now();
     const letters = Array.from(text);
     let shown = 0;
@@ -772,6 +835,9 @@ export class UIController {
   }
 
   finishTypingNow() {
+    clearTimeout(this.letterDelay);
+    this.el.storyEnvelopeSvg.classList.add('is-open');
+    this.el.storySalutation.classList.add('visible');
     cancelAnimationFrame(this.typeTimer);
     this.typeTimer = null;
     this.el.storyTypewriter.textContent = this.fullLetterText;
@@ -951,7 +1017,11 @@ export class UIController {
 
   setNeonViewClass(enabled) {
     document.body.classList.toggle('neon-view', enabled);
-    this.el.btnModeNeon.setAttribute('aria-pressed', String(enabled));
+    const home = enabled && !this.activeDedication;
+    const preview = this.lastCreated && this.activeDedication === this.lastCreated;
+    this.el.btnModeNeon.querySelector('span').textContent = preview ? 'Compartir' : 'Volver al inicio';
+    this.el.btnModeNeon.hidden = home;
+    this.el.btnCustomize.hidden = !home;
   }
 
   toggleDrawer(name) {
@@ -964,13 +1034,25 @@ export class UIController {
     this.el.scrim.hidden = false;
     this.el.wishPopover.hidden = true;
     const map = {
+      more: [this.el.drawerMore, this.el.btnMore],
       customize: [this.el.drawerCustomize, this.el.btnCustomize],
       wishes: [this.el.drawerWishes, this.el.btnWishes],
       world: [this.el.drawerWorld, this.el.btnWorld],
     };
     const entry = map[name];
     if (entry) {
+      this.returnFocus = document.activeElement;
       entry[0].hidden = false;
+      for (const child of document.body.children) {
+        if (child !== entry[0] && child !== this.el.scrim && child !== this.el.toast && child !== this.el.liveStatus) {
+          child.inert = true;
+        }
+      }
+      if (name === 'customize') {
+        this.el.creatorTitle.focus({ preventScroll: true });
+      } else {
+        entry[0].querySelector('.drawer-close').focus();
+      }
       entry[1].setAttribute('aria-expanded', 'true');
       if (name === 'world') {
         this.el.cdPill.setAttribute('aria-expanded', 'true');
@@ -980,7 +1062,11 @@ export class UIController {
   }
 
   closeAllDrawers() {
+    if (!this.activeDrawer) return;
     this.activeDrawer = null;
+    for (const child of document.body.children) child.inert = false;
+    this.el.drawerMore.hidden = true;
+    this.el.btnMore.setAttribute('aria-expanded', 'false');
     this.el.scrim.hidden = true;
     this.el.drawerCustomize.hidden = true;
     this.el.drawerWishes.hidden = true;
@@ -989,12 +1075,14 @@ export class UIController {
     this.el.btnWishes.setAttribute('aria-expanded', 'false');
     this.el.btnWorld.setAttribute('aria-expanded', 'false');
     this.el.cdPill.setAttribute('aria-expanded', 'false');
+    this.returnFocus?.focus({ preventScroll: true });
   }
 
   toggleCodePanel(force) {
     const show = typeof force === 'boolean' ? force : this.el.codePanel.hidden;
     this.el.codePanel.hidden = !show;
     this.el.btnCode.setAttribute('aria-expanded', String(show));
+    this.el.btnCode.textContent = show ? 'Ocultar código' : 'Mostrar código';
   }
 
   setZenMode(enabled) {
@@ -1002,8 +1090,7 @@ export class UIController {
     this.el.btnExitZen.hidden = !enabled;
     if (enabled) {
       this.closeAllDrawers();
-      this.el.codePanel.hidden = true;
-      this.el.btnCode.setAttribute('aria-expanded', 'false');
+      this.toggleCodePanel(false);
       document.body.classList.add('zen-peek');
       this.peekZenExit();
       if (document.documentElement.requestFullscreen) {
@@ -1068,8 +1155,11 @@ export class UIController {
     } catch (_) {
       const ta = document.createElement('textarea');
       ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-      this.showToast(msg);
+      this.el.dedicationResult.appendChild(ta);
+      ta.select();
+      const copied = document.execCommand('copy');
+      ta.remove();
+      this.showToast(copied ? msg : 'Selecciona el enlace para copiarlo');
     }
   }
 

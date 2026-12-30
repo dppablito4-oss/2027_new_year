@@ -34,7 +34,10 @@
 
   <!-- Whisper-quiet top bar -->
   <header class="hud-layer hud-top" aria-label="Controles rápidos">
-    <div class="hud-spacer" aria-hidden="true"></div>
+    <button type="button" id="btn-mode-neon" class="home-link" hidden>
+      <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      <span>Volver al inicio</span>
+    </button>
 
     <button type="button" id="countdown-pill" class="countdown-pill" aria-controls="drawer-world" aria-expanded="false" title="Onda global 2027">
       <span class="cd-dot" aria-hidden="true"></span>
@@ -55,12 +58,6 @@
           <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
         </svg>
       </button>
-      <button type="button" id="btn-code" class="icon-btn" aria-controls="code-panel" aria-expanded="false" aria-label="Mostrar código" title="Código celebrate(t)">
-        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="16 18 22 12 16 6"/>
-          <polyline points="8 6 2 12 8 18"/>
-        </svg>
-      </button>
       <button type="button" id="btn-zen" class="icon-btn" aria-label="Modo cine" title="Modo Cine / TV (H)">
         <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
@@ -74,6 +71,12 @@
     <p id="neon-recipient" class="neon-recipient" hidden></p>
     <h2 id="neon-banner" class="neon-banner">Happy New Year</h2>
     <div id="neon-timer" class="neon-timer" role="timer" aria-live="off">--d --h --m --s</div>
+    <button type="button" id="btn-customize" class="hero-action" aria-controls="drawer-customize" aria-expanded="false">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+        <rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>
+      </svg>
+      <span>Crear dedicatoria</span>
+    </button>
     <div id="dedication-pre-cta" class="dedication-pre-cta" hidden>
       <p id="dedication-pre-meta" class="dedication-pre-meta"></p>
       <button type="button" id="btn-ignite-pre" class="sleek-glass-btn">Encender saludo</button>
@@ -90,12 +93,10 @@
         <div id="story-countdown-wrap" class="story-countdown-wrap" hidden>
           <div id="story-timer" class="neon-timer story-timer" role="timer" aria-live="off">--d --h --m --s</div>
         </div>
-      </div>
-      <div class="story-scroll-cue" id="story-scroll-cue" aria-hidden="true">
-        <span>Desliza para leer tu carta</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="6 9 12 15 18 9"/>
-        </svg>
+        <button type="button" id="btn-read-letter" class="hero-action" aria-controls="story-letter-section">
+          Leer mi carta
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg>
+        </button>
       </div>
     </section>
 
@@ -134,11 +135,11 @@
       </div>
 
       <div class="story-letter-canvas">
-        <p id="story-salutation" class="story-salutation"></p>
+        <button type="button" id="btn-skip-typing" class="skip-typing-btn">Ver carta completa</button>
+        <p id="story-salutation" tabindex="-1" class="story-salutation"></p>
         <p class="story-typewriter-wrap">
           <span id="story-typewriter" class="story-typewriter"></span><span id="typewriter-cursor" class="typewriter-cursor" aria-hidden="true"></span>
         </p>
-        <button type="button" id="btn-skip-typing" class="skip-typing-btn" hidden>Ver carta completa</button>
 
         <div id="story-signature-wrap" class="story-signature-wrap">
           <div class="signature-stage">
@@ -168,7 +169,7 @@
     <!-- Section 4: Persistent closing actions -->
     <footer class="story-footer">
       <button type="button" id="btn-create-own" class="primary-btn compact">Crear mi dedicatoria 2027</button>
-      <button type="button" id="btn-story-home" class="secondary-btn compact">Ver fuegos en vivo</button>
+      <button type="button" id="btn-story-home" class="secondary-btn compact">Volver al inicio</button>
     </footer>
   </main>
 
@@ -238,31 +239,8 @@
   <!-- Zen / TV exit pill -->
   <button type="button" id="btn-exit-zen" class="hud-layer zen-exit-pill" hidden>Mostrar controles</button>
 
-  <!-- Ultra-clean 5-button Obsidian Capsule Dock -->
   <nav class="hud-layer hud-dock-wrap" aria-label="Navegación principal">
     <div class="hud-dock">
-      <button type="button" id="btn-mode-neon" class="dock-btn" aria-pressed="true" title="Inicio neón (N)">
-        <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"/>
-          <polyline points="12 7 12 12 15.5 14"/>
-        </svg>
-        <span class="dock-label">Neón</span>
-      </button>
-
-      <button type="button" id="btn-customize" class="dock-btn" aria-controls="drawer-customize" aria-expanded="false" title="Crear dedicatoria personalizada">
-        <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-        </svg>
-        <span class="dock-label">Dedicar</span>
-      </button>
-
-      <button type="button" id="btn-rehearse" class="dock-btn" title="Ensayar los últimos 10 segundos">
-        <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="5 3 19 12 5 21 5 3"/>
-        </svg>
-        <span class="dock-label">10s</span>
-      </button>
-
       <button type="button" id="btn-wishes" class="dock-btn" aria-controls="drawer-wishes" aria-expanded="false" title="Linternas de deseos 2027">
         <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 2l4 5-1.5 10h-5L8 7l4-5z"/>
@@ -280,125 +258,139 @@
         </svg>
         <span class="dock-label">Mundo</span>
       </button>
+      <button type="button" id="btn-more" class="dock-btn" aria-controls="drawer-more" aria-expanded="false">
+        <svg class="dock-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/>
+        </svg>
+        <span class="dock-label">Más</span>
+      </button>
     </div>
   </nav>
 
   <div id="drawer-scrim" class="hud-layer drawer-scrim" hidden></div>
 
-  <!-- Drawer 1: Crear dedicatoria 2027 -->
-  <section id="drawer-customize" class="hud-layer drawer" role="dialog" aria-modal="false" aria-labelledby="title-customize" hidden>
-    <div class="drawer-handle" aria-hidden="true"></div>
+  <section id="drawer-more" class="hud-layer drawer" role="dialog" aria-modal="true" aria-labelledby="title-more" hidden>
     <div class="drawer-header">
-      <div>
-        <h2 id="title-customize" class="drawer-title">Crear dedicatoria 2027</h2>
-        <p class="drawer-subtitle">Elige temática, color, carta y deseos para tu link único.</p>
-      </div>
+      <h2 id="title-more" class="drawer-title">Más opciones</h2>
       <button type="button" class="drawer-close" data-close-drawer aria-label="Cerrar panel">×</button>
     </div>
+    <div class="drawer-content">
+      <button type="button" id="btn-rehearse" class="secondary-btn">Ensayar 10 segundos</button>
+      <button type="button" id="btn-code" class="secondary-btn" aria-controls="code-panel" aria-expanded="false">Mostrar código</button>
+    </div>
+  </section>
+
+  <section id="drawer-customize" class="hud-layer drawer creator" role="dialog" aria-modal="true" aria-labelledby="title-customize" hidden>
+    <div class="drawer-header">
+      <div>
+        <p class="step-label" id="step-label">Paso 1 de 3</p>
+        <h2 id="title-customize" class="drawer-title" tabindex="-1">Para quién</h2>
+      </div>
+      <button type="button" class="drawer-close" data-close-drawer aria-label="Cerrar creador">×</button>
+    </div>
+    <div class="step-track" id="step-track" aria-hidden="true"><span></span><span></span><span></span></div>
 
     <div class="drawer-content">
-      <!-- Success share panel -->
       <div id="dedication-result" class="result-box" hidden>
-        <p class="result-title">Tu dedicatoria está lista</p>
+        <svg class="result-check" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="31" fill="currentColor" opacity=".12"/>
+          <path d="m18 32 10 10 19-21" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>
+        <p id="result-recipient"></p>
+        <p id="result-timing"></p>
         <div id="result-url" class="result-url mono"></div>
+        <a id="btn-result-wa" class="primary-btn" target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a>
         <div class="action-row">
-          <button type="button" id="btn-result-copy" class="primary-btn compact">Copiar link</button>
-          <a id="btn-result-wa" class="secondary-btn compact" href="#" target="_blank" rel="noopener">WhatsApp</a>
+          <button type="button" id="btn-result-copy" class="secondary-btn">Copiar enlace</button>
+          <a id="btn-result-open" class="secondary-btn">Previsualizar</a>
         </div>
-        <div class="action-row">
-          <a id="btn-result-pre" class="secondary-btn compact" href="#">Ver anticipado</a>
-          <a id="btn-result-open" class="secondary-btn compact" href="#">Ver modo 2027</a>
-        </div>
-        <button type="button" id="btn-result-new" class="mini-btn">Crear otra dedicatoria</button>
+        <a id="btn-result-pre" class="link-mini-btn">Ver con cuenta regresiva</a>
+        <button type="button" id="btn-result-new" class="link-mini-btn">Crear otra dedicatoria</button>
       </div>
 
-      <form id="dedication-form" class="dedication-form" novalidate>
-        <!-- Relationship Theme Presets -->
-        <div class="field-group">
-          <span class="field-label">Temática / relación</span>
-          <div id="relationship-grid" class="relationship-grid" role="radiogroup" aria-label="Temática de relación"></div>
-        </div>
-
-        <!-- 7 Vivid AMOLED Theme Colors -->
-        <div class="field-group">
-          <span class="field-label">Color y contraste</span>
-          <div id="palette-grid" class="palette-grid seven" role="radiogroup" aria-label="Color del tema"></div>
-        </div>
-
-        <!-- Para / De -->
-        <div class="field-row equal">
+      <form id="dedication-form" novalidate>
+        <div class="creator-step" data-title="Para quién">
           <div class="field-group">
             <label for="input-to" class="field-label">Para</label>
-            <input id="input-to" class="field-input" type="text" maxlength="40" autocomplete="off" placeholder="Saly, Mamá...">
+            <input id="input-to" class="field-input" type="text" maxlength="40" required autocomplete="off" placeholder="Nombre de quien recibe la carta">
           </div>
           <div class="field-group">
-            <label for="input-from" class="field-label">De (tu firma)</label>
-            <input id="input-from" class="field-input" type="text" maxlength="40" autocomplete="off" placeholder="Tu nombre">
+            <label for="input-from" class="field-label">De</label>
+            <input id="input-from" class="field-input" type="text" maxlength="40" required autocomplete="off" placeholder="Tu nombre o firma">
+          </div>
+          <div class="field-group">
+            <span class="field-label">¿Qué relación tienen?</span>
+            <div id="relationship-grid" class="relationship-grid" role="radiogroup" aria-label="Relación"></div>
           </div>
         </div>
 
-        <!-- Custom URL + Auto Random Hash -->
-        <div class="field-group">
-          <div class="list-header">
-            <label for="input-slug" class="field-label">URL personalizada (con hash único)</label>
-            <button type="button" id="btn-regen-hash" class="link-mini-btn" title="Generar nuevo código único">Cambiar hash</button>
+        <div class="creator-step" data-title="Carta y deseos" hidden>
+          <div class="field-group">
+            <div class="list-header">
+              <label for="input-letter" class="field-label">Tu carta</label>
+              <button type="button" id="btn-fill-sample-letter" class="link-mini-btn">Usar plantilla</button>
+            </div>
+            <textarea id="input-letter" class="field-textarea" maxlength="2000" required rows="6" placeholder="¿Qué te gustaría decirle para este nuevo año?"></textarea>
+            <span id="letter-char-count" class="char-count">0 / 2000</span>
           </div>
-          <input id="input-slug" class="field-input mono" type="text" maxlength="44" autocomplete="off" placeholder="amor-de-mi-vida">
-          <div id="slug-preview-full" class="slug-preview-full mono">/#/para-ti-a7k2m9</div>
+          <div class="field-group">
+            <label for="input-custom-wish" class="field-label">Deseos para 2027 (<span id="selected-wishes-count">0</span>/10)</label>
+            <div id="selected-wishes-list" class="selected-wishes-list"></div>
+            <div class="custom-wish-row">
+              <input id="input-custom-wish" class="field-input" type="text" maxlength="140" autocomplete="off" placeholder="Añade un deseo propio">
+              <button type="button" id="btn-add-custom-wish" class="secondary-btn" aria-label="Añadir deseo">+</button>
+            </div>
+            <details>
+              <summary>Elegir otros deseos</summary>
+              <button type="button" id="btn-toggle-general-wishes" class="link-mini-btn">Ver generales</button>
+              <div id="preset-wishes-list" class="preset-wishes-list"></div>
+            </details>
+          </div>
         </div>
 
-        <!-- Letter Body -->
-        <div class="field-group">
-          <div class="list-header">
-            <label for="input-letter" class="field-label">Tu cartita</label>
-            <button type="button" id="btn-fill-sample-letter" class="link-mini-btn">Usar plantilla</button>
-          </div>
-          <textarea id="input-letter" class="field-textarea" maxlength="2000" rows="4" placeholder="Escribe la nota que se abrirá con letra cursiva..."></textarea>
-          <span id="letter-char-count" class="char-count">0 / 2000</span>
-        </div>
-
-        <!-- Selectable Wishes Timeline Builder -->
-        <div class="field-group">
-          <div class="list-header">
-            <span class="field-label">Deseos en línea del tiempo (<span id="selected-wishes-count">0</span>/10)</span>
-            <button type="button" id="btn-toggle-general-wishes" class="link-mini-btn">Ver generales</button>
-          </div>
-          <div id="preset-wishes-list" class="preset-wishes-list"></div>
-          <div class="custom-wish-row">
-            <input id="input-custom-wish" class="field-input" type="text" maxlength="140" autocomplete="off" placeholder="O escribe un deseo propio...">
-            <button type="button" id="btn-add-custom-wish" class="secondary-btn compact">+</button>
-          </div>
-          <div id="selected-wishes-list" class="selected-wishes-list"></div>
-        </div>
-
-        <!-- Opening Timing -->
-        <div class="field-group">
-          <span class="field-label">Cuándo se abre la carta</span>
+        <div class="creator-step" data-title="Cuándo se abre" hidden>
           <div class="unlock-grid" role="radiogroup" aria-label="Momento de apertura">
-            <button type="button" id="unlock-now" class="horizon-card" role="radio" aria-checked="true">Anticipado (abrir ya)</button>
-            <button type="button" id="unlock-midnight" class="horizon-card" role="radio" aria-checked="false">Solo el 1 de enero</button>
+            <button type="button" id="unlock-now" class="horizon-card" role="radio" aria-checked="true">
+              <strong>Al recibir el enlace</strong><span>Podrá leer la carta enseguida.</span>
+            </button>
+            <button type="button" id="unlock-midnight" class="horizon-card" role="radio" aria-checked="false">
+              <strong>El 1 de enero de 2027</strong><span>A medianoche, hora de Lima.</span>
+            </button>
           </div>
-        </div>
-
-        <!-- Skyline Horizon -->
-        <div class="field-group">
-          <span class="field-label">Horizonte</span>
-          <div id="horizon-grid" class="horizon-grid" role="radiogroup" aria-label="Horizontes"></div>
-        </div>
-
-        <div class="action-stack">
-          <button type="submit" id="btn-save-dedication" class="primary-btn">Crear dedicatoria</button>
-          <div class="action-row">
-            <button type="button" id="btn-apply-text" class="secondary-btn compact">Probar en cielo</button>
-            <button type="button" id="btn-capture-png" class="secondary-btn compact">Postal PNG</button>
-          </div>
+          <details class="personalize">
+            <summary>Personalizar</summary>
+            <div class="field-group">
+              <span class="field-label">Color</span>
+              <div id="palette-grid" class="palette-grid seven" role="radiogroup" aria-label="Color del tema"></div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">Horizonte</span>
+              <div id="horizon-grid" class="horizon-grid" role="radiogroup" aria-label="Horizontes"></div>
+            </div>
+            <div class="field-group">
+              <div class="list-header">
+                <label for="input-slug" class="field-label">Enlace personal</label>
+                <button type="button" id="btn-regen-hash" class="link-mini-btn">Cambiar código</button>
+              </div>
+              <input id="input-slug" class="field-input mono" type="text" maxlength="44" autocomplete="off" placeholder="amor-de-mi-vida">
+              <div id="slug-preview-full" class="slug-preview-full mono"></div>
+            </div>
+            <div class="action-row">
+              <button type="button" id="btn-apply-text" class="secondary-btn">Probar en cielo</button>
+              <button type="button" id="btn-capture-png" class="secondary-btn">Postal PNG</button>
+            </div>
+          </details>
         </div>
       </form>
+    </div>
+    <div class="creator-actions" id="creator-actions">
+      <button type="button" id="btn-previous" class="secondary-btn" hidden>Atrás</button>
+      <button type="submit" form="dedication-form" id="btn-save-dedication" class="primary-btn">Continuar</button>
     </div>
   </section>
 
   <!-- Drawer 2: Deseos 2027 (Linternas) -->
-  <section id="drawer-wishes" class="hud-layer drawer" role="dialog" aria-modal="false" aria-labelledby="title-wishes" hidden>
+  <section id="drawer-wishes" class="hud-layer drawer" role="dialog" aria-modal="true" aria-labelledby="title-wishes" hidden>
     <div class="drawer-handle" aria-hidden="true"></div>
     <div class="drawer-header">
       <div>
@@ -430,7 +422,7 @@
   </section>
 
   <!-- Drawer 3: Onda Global 2027 -->
-  <section id="drawer-world" class="hud-layer drawer" role="dialog" aria-modal="false" aria-labelledby="title-world" hidden>
+  <section id="drawer-world" class="hud-layer drawer" role="dialog" aria-modal="true" aria-labelledby="title-world" hidden>
     <div class="drawer-handle" aria-hidden="true"></div>
     <div class="drawer-header">
       <div>

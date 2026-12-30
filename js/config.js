@@ -272,12 +272,15 @@ export function buildDedicationUrl(slug, vista = '') {
   return `${base}#/${clean}${vista ? `?vista=${encodeURIComponent(vista)}` : ''}`;
 }
 
-export function buildDedicationWhatsAppUrl(dedication, isAnticipatedOpen = false) {
+export function buildDedicationWhatsAppUrl(dedication) {
   const url = buildDedicationUrl(dedication.slug);
   const recipient = dedication.recipient_name ? ` ${dedication.recipient_name}` : '';
-  const msg = isAnticipatedOpen
-    ? `Feliz Año Nuevo anticipado${recipient} ✨ Te dejé una cartita y unos deseos para el 2027: ${url}`
-    : `¡Feliz Año Nuevo anticipado${recipient}! 🎆 Preparé una sorpresa para ti, ábrela aquí: ${url}`;
+  const newYear = Date.now() >= Date.parse(PERU_2027_ISO);
+  const greeting = newYear ? '¡Feliz Año Nuevo' : '¡Feliz Año Nuevo anticipado';
+  const timing = dedication.open_now || newYear
+    ? 'Ya puedes abrir tu carta'
+    : 'Tu carta se abre el 1 de enero a medianoche, hora de Lima';
+  const msg = `${greeting}${recipient}! ✨ ${timing}: ${url}`;
   return `https://wa.me/?text=${encodeURIComponent(msg)}`;
 }
 
