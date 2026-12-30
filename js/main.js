@@ -1,19 +1,17 @@
 /**
  * Nocturne 2027 — Main Application Orchestrator.
- * Default: La Previa (Giant Neon Countdown + Cinema Fireworks on pure #000000 AMOLED).
- * Shared Link (#to/#from/#m): Pure black Envelope ("Encender la mecha") -> Sky-writing show.
+ * Supports:
+ *  - Home (`#/`): Ultra-minimal pure #000000 AMOLED Neon Countdown + cinema fireworks
+ *  - Custom URL (`#/<slug>`): Locked Pre-New-Year greeting OR Unlocked Post-New-Year letter landing
+ *  - Preview (`#/<slug>?abrir=1`): Preview the unlocked Post-New-Year editorial letter landing
+ *  - Legacy wish (`#to=...&from=...&m=...`): Stateless sky-writing envelope
  */
 
-import { PALETTES, readUrlState, detectDeviceTier } from './config.js';
+import { PALETTES, readUrlState, parseRoute, detectDeviceTier } from './config.js';
+import { fetchDedicationBySlug } from './supabaseClient.js';
 import { SoundEngine } from './audio.js';
 import { SkylineRenderer } from './skyline.js';
-import {
-  PyroEngine,
-  C_GOLD,
-  C_WHITE,
-  C_RED,
-  C_PINK,
-} from './particles.js';
+import { PyroEngine, C_GOLD, C_WHITE, C_RED, C_PINK } from './particles.js';
 import { WaterReflection } from './reflection.js';
 import { UIController } from './ui.js';
 
@@ -22,7 +20,6 @@ class NocturneApp {
     this.canvas = document.getElementById('stage-canvas');
     this.ctx = this.canvas.getContext('2d', { alpha: false });
 
-    // Offscreen sky composite buffer fed into WaterReflection
     this.skyCanvas = document.createElement('canvas');
     this.skyCtx = this.skyCanvas.getContext('2d');
 
@@ -56,7 +53,8 @@ class NocturneApp {
     this.neonView = true;
     this.clockSpin = 0;
     this.codePhase = 'fireworks';
-    this.hintTimer = null;
+    this.pendingFuseAction = null;
+    this.routeToken = 0;
 
     this.time = 0;
     this.lastFrame = performance.now();
@@ -70,27 +68,45 @@ class NocturneApp {
       getCanvas: () => this.canvas,
       onToggleAudio: () => this.sound.toggle(),
       onEnableAudio: () => this.sound.setEnabled(true),
-      onSetNeonView: (enabled) => this.setNeonView(enabled),
-      onUpdateTextState: (patch) => {
-        Object.assign(this.state, patch);
+      onGoHome: () => this.enterHome(),
+      onIgnitePreGreeting: (dedication) => {
+        this.sound.setEnabled(true);
+        this.ui.setAudioVisual(true);
+        this.pyro.setAvoidCenter(false);
+        this.pyro.clearWords();
+        this.ui.setNeonViewClass(false);
+        this.codePhase = 'skywrite';
+        const pal = this.getPalette();
+        this.pyro.playShow(
+          [
+            { words: dedication.recipient_name, c: C_GOLD, hold: 1.9 },
+            { words: dedication.pre_greeting || '¡Felices Fiestas!', c: pal.wishColorIdx, hold: 2.6 },
+            { salvo: 7, wait: 2.4 },
+          ],
+          {
+            loop: false,
+            onEnd: () => {
+              this.pyro.setAvoidCenter(true);
+              this.ui.setNeonViewClass(true);
+              this.codePhase = 'fireworks';
+            },
+          }
+        );
       },
-      onLaunchSkyWrite: (patch) => {
+      onLightFuse: () => {
+        if (typeof this.pendingFuseAction === 'function') {
+          const fn = this.pendingFuseAction;
+          this.pendingFuseAction = null;
+          fn();
+        }
+      },
+      onPreviewSkyWrite: (patch) => {
         Object.assign(this.state, patch);
         this.runWishShow(this.state, false);
       },
-      onLightFuse: () => {
-        this.runWishShow(this.state, true);
-      },
-      onPreviewEnvelope: () => {
-        this.pyro.stopShow();
-        this.pyro.clearWords();
-        this.pyro.setLively(0.42);
-      },
       onSelectTheme: (themeId) => {
         this.state.theme = themeId;
-        const pal = this.getPalette();
-        this.skyline.setPalette(pal);
-        this.pyro.setPaletteColors(pal.fwPalette);
+        this.applyThemeHorizon();
         this.pyro.salvo(3);
       },
       onSelectHorizon: (horizonId) => {
@@ -127,7 +143,8 @@ class NocturneApp {
         this.pyro.launch(x, y, kind, kind === 'heart' ? C_RED : null, 0, null, 1.08);
       },
       onStartRehearsal: () => {
-        this.setNeonView(false);
+        this.neonView = false;
+        this.ui.setNeonViewClass(false);
         this.pyro.stopShow();
         this.pyro.clearWords();
         this.pyro.setAvoidCenter(false);
@@ -142,36 +159,50 @@ class NocturneApp {
         this.pyro.writeText(String(sec), col, 0.46, 0, true);
         this.clockSpin = Math.max(0.08, sec / 10);
       },
-      onMidnightFinale: (city, isRehearsal) => {
+      onMidnightFinale: (city, isRehearsal, activeDedication) => {
         this.clockSpin = 0;
         this.codePhase = 'skywrite';
         this.sound.playMidnightBell();
         this.pyro.clearWords();
         this.pyro.setAvoidCenter(false);
-        this.pyro.setLively(2.2);
+        this.pyro.setLively(1.9);
         this.pyro.salvo(9);
 
-        const pal = this.getPalette();
-        const list = [
-          { salvo: 9, wait: 0.75 },
-          { words: this.state.year || '2027', c: pal.yearColorIdx, hold: 3.4 },
-          { salvo: 7, wait: 1.3 },
-          { words: this.state.wish || 'Happy New Year', c: pal.wishColorIdx, hold: 3.4 },
-        ];
-        if (this.state.to) list.push({ words: this.state.to, c: C_PINK, hold: 2.6 });
-        list.push({ salvo: 9, wait: 2.2 });
-
-        this.pyro.playShow(list, {
-          loop: false,
-          onEnd: () => {
-            this.pyro.setLively(1.1);
-            this.codePhase = 'fireworks';
-            if (isRehearsal) {
-              this.setNeonView(true);
+        if (activeDedication) {
+          this.pyro.playShow(
+            [
+              { salvo: 9, wait: 0.7 },
+              { words: activeDedication.recipient_name, c: C_GOLD, hold: 2.2 },
+            ],
+            {
+              loop: false,
+              onEnd: () => {
+                this.pyro.setLively(0.9);
+                this.codePhase = 'fireworks';
+                this.ui.showDedicationLanding(activeDedication);
+              },
             }
-          },
-        });
-        this.ui.showToast(`¡Feliz Año Nuevo ${this.state.year || '2027'} en ${city.name}!`);
+          );
+          return;
+        }
+
+        const pal = this.getPalette();
+        this.pyro.playShow(
+          [
+            { salvo: 9, wait: 0.75 },
+            { words: '2027', c: pal.yearColorIdx, hold: 3.2 },
+            { salvo: 7, wait: 1.3 },
+            { words: 'Happy New Year', c: pal.wishColorIdx, hold: 3.2 },
+          ],
+          {
+            loop: false,
+            onEnd: () => {
+              this.pyro.setLively(1.1);
+              this.codePhase = 'fireworks';
+              if (isRehearsal) this.enterHome();
+            },
+          }
+        );
       },
     });
 
@@ -182,6 +213,14 @@ class NocturneApp {
     return PALETTES[this.state.theme] || PALETTES.neon;
   }
 
+  applyThemeHorizon() {
+    const pal = this.getPalette();
+    this.skyline.setPalette(pal);
+    this.skyline.setHorizon(this.state.horizon);
+    this.pyro.setPaletteColors(pal.fwPalette);
+    this.ui.syncFromState();
+  }
+
   async boot() {
     const delay = (ms) => new Promise((r) => setTimeout(r, ms));
     await Promise.race([document.fonts.ready, delay(1200)]);
@@ -189,40 +228,110 @@ class NocturneApp {
     this.resize();
     this.seedSavedWishes();
     this.bindEvents();
+    this.applyThemeHorizon();
 
-    const pal = this.getPalette();
-    this.pyro.setPaletteColors(pal.fwPalette);
-
-    if (this.state.isSharedEnvelope) {
-      // Shared wish link (#to/#from/#m): show pure AMOLED "Encender la mecha" envelope!
-      this.setNeonView(false);
-      this.pyro.setLively(0.45);
-      this.ui.showEnvelope(this.state);
-    } else {
-      // Default: La Previa (Giant Neon Countdown + Cinema Fireworks)
-      this.setNeonView(true);
-      this.pyro.salvo(5); // Immediate celebratory opening burst on arrival!
-      this.showTransientHint();
-    }
+    await this.handleRoute();
 
     this.lastFrame = performance.now();
     requestAnimationFrame((t) => this.loop(t));
   }
 
-  setNeonView(enabled) {
-    this.neonView = Boolean(enabled);
-    this.ui.setNeonViewClass(this.neonView);
-    this.pyro.setAvoidCenter(this.neonView);
-    if (this.neonView) {
-      this.pyro.stopShow();
-      this.pyro.clearWords();
-      this.pyro.setLively(1.15);
-      this.codePhase = 'fireworks';
+  enterHome() {
+    this.neonView = true;
+    this.pendingFuseAction = null;
+    this.pyro.stopShow();
+    this.pyro.clearWords();
+    this.pyro.setAvoidCenter(true);
+    this.pyro.setLively(1.15);
+    this.codePhase = 'fireworks';
+    this.ui.showHomeHero();
+    this.pyro.salvo(5);
+  }
+
+  async handleRoute() {
+    const token = ++this.routeToken;
+    const route = parseRoute();
+
+    this.ui.closeAllDrawers();
+    this.pyro.stopShow();
+    this.pyro.clearWords();
+
+    if (route.type === 'home') {
+      this.enterHome();
+      return;
+    }
+
+    if (route.type === 'legacy-wish') {
+      this.neonView = false;
+      this.ui.setNeonViewClass(false);
+      this.pyro.setLively(0.45);
+      this.ui.showEnvelope({
+        from: route.from,
+        to: route.to,
+        year: route.year,
+        buttonLabel: 'Encender la mecha',
+      });
+      this.pendingFuseAction = () => {
+        this.runWishShow(route, true);
+      };
+      return;
+    }
+
+    if (route.type === 'dedication') {
+      this.pyro.setLively(0.5);
+      this.ui.setNeonViewClass(false);
+      try {
+        const dedication = await fetchDedicationBySlug(route.slug);
+        if (token !== this.routeToken) return;
+        if (!dedication) {
+          this.ui.showNotFound(route.slug);
+          return;
+        }
+
+        // Apply saved theme & horizon
+        if (dedication.theme && PALETTES[dedication.theme]) this.state.theme = dedication.theme;
+        if (dedication.horizon && this.state.horizon !== dedication.horizon) this.state.horizon = dedication.horizon;
+        this.applyThemeHorizon();
+
+        const isUnlocked = route.preview || Date.now() >= new Date(dedication.unlock_at).getTime();
+        if (!isUnlocked) {
+          this.neonView = true;
+          this.pyro.setAvoidCenter(true);
+          this.pyro.setLively(1.0);
+          this.ui.showLockedDedication(dedication);
+          this.pyro.salvo(4);
+        } else {
+          this.neonView = false;
+          this.pyro.setAvoidCenter(true);
+          this.pyro.setLively(0.55);
+          this.ui.showEnvelope({
+            from: dedication.sender_name,
+            to: dedication.recipient_name,
+            year: '2027',
+            buttonLabel: 'Abrir dedicatoria',
+          });
+          this.pendingFuseAction = () => {
+            this.pyro.setLively(0.95);
+            this.pyro.salvo(7);
+            this.pyro.writeText(dedication.recipient_name, C_GOLD, 1.9, 0.1, false);
+            setTimeout(() => {
+              if (token === this.routeToken) {
+                this.ui.showDedicationLanding(dedication);
+              }
+            }, 950);
+          };
+        }
+      } catch (_) {
+        if (token !== this.routeToken) return;
+        this.ui.showToast('No se pudo cargar la dedicatoria');
+        this.enterHome();
+      }
     }
   }
 
   runWishShow(data, showAnswersOnEnd = false) {
-    this.setNeonView(false);
+    this.neonView = false;
+    this.ui.setNeonViewClass(false);
     this.ui.setAnswersVisible(false);
     this.pyro.stopShow();
     this.pyro.clearWords();
@@ -233,9 +342,9 @@ class NocturneApp {
     const pal = this.getPalette();
     const list = [];
     if (data.to) list.push({ words: data.to, c: C_GOLD, hold: 1.9 });
-    list.push({ words: data.wish || 'Happy New Year', c: pal.wishColorIdx, hold: 2.8 });
+    list.push({ words: data.wish || 'Happy New Year', c: pal.wishColorIdx, hold: 2.6 });
     list.push({ words: data.year || '2027', c: pal.yearColorIdx, hold: 2.1 });
-    if (data.from) list.push({ words: data.from, c: C_PINK, hold: 2.0 });
+    if (data.from) list.push({ words: data.from, c: C_PINK, hold: 1.9 });
     list.push({ salvo: 7, wait: 2.6 });
 
     this.pyro.playShow(list, {
@@ -247,12 +356,6 @@ class NocturneApp {
         }
       },
     });
-  }
-
-  showTransientHint() {
-    clearTimeout(this.hintTimer);
-    this.ui.setHintVisible(true);
-    this.hintTimer = setTimeout(() => this.ui.setHintVisible(false), 5000);
   }
 
   seedSavedWishes() {
@@ -297,14 +400,14 @@ class NocturneApp {
       resizeTimer = setTimeout(() => this.resize(), 120);
     });
 
+    window.addEventListener('hashchange', () => this.handleRoute());
+
     document.addEventListener('visibilitychange', () => {
       this.lastFrame = performance.now();
     });
 
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
-      this.ui.setHintVisible(false);
-
       const x = e.clientX;
       const y = e.clientY;
       const lantern = this.pyro.hitTestLantern(x, y);
@@ -381,7 +484,7 @@ class NocturneApp {
         e.preventDefault();
         this.pyro.salvo(5);
       } else if (e.key === 'n' || e.key === 'N') {
-        this.setNeonView(!this.neonView);
+        window.location.hash = '#/';
       } else if (e.key === 'r' || e.key === 'R') {
         this.ui.startRehearse10s();
       } else if (e.key === 'm' || e.key === 'M') {
@@ -397,10 +500,7 @@ class NocturneApp {
         const chosen = ids[Number(e.key) - 1];
         if (chosen) {
           this.state.theme = chosen;
-          const pal = this.getPalette();
-          this.skyline.setPalette(pal);
-          this.pyro.setPaletteColors(pal.fwPalette);
-          this.ui.syncFromState();
+          this.applyThemeHorizon();
           this.pyro.salvo(2);
         }
       }
@@ -421,7 +521,6 @@ class NocturneApp {
       this.fpsFrames = 0;
     }
 
-    // Gentle adaptive spark cap guard for older mobile phones
     this.slowFrames = dt > 0.045 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 1);
     if (this.slowFrames > 90 && this.pyro.maxSparks > 1100 && this.time > 3) {
       this.pyro.maxSparks = Math.max(1000, Math.round(this.pyro.maxSparks * 0.78));
@@ -441,10 +540,8 @@ class NocturneApp {
       });
     }
 
-    // Update cinema pyrotechnics & pyramid bloom buffer
     this.pyro.step(dt, this.pointer, this.parallaxCurrent);
 
-    // 1. Render Upper Sky onto pure #000000 offscreen canvas
     const sctx = this.skyCtx;
     sctx.fillStyle = '#000000';
     sctx.fillRect(0, 0, this.skyCanvas.width, this.skyCanvas.height);
@@ -459,13 +556,11 @@ class NocturneApp {
     );
     sctx.drawImage(this.pyro.getFxCanvas(), 0, 0);
 
-    // 2. Composite Upper Sky onto pure #000000 Main Canvas
     const ctx = this.ctx;
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, this.width, this.height);
     ctx.drawImage(this.skyCanvas, 0, 0, this.width, this.horizonY);
 
-    // 3. Draw Wavy Water Reflection (skyline mirror + silky pyramid bloom reflection)
     this.reflection.draw(
       ctx,
       this.skyCanvas,

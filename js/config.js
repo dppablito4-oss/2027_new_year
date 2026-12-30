@@ -1,6 +1,5 @@
 /**
- * Nocturne 2027 — Configuration, palettes (with neon tube CSS variables),
- * horizons, world cities, and hash-based private share links.
+ * Nocturne 2027 — Configuration, palettes, horizons, world cities & hash router.
  */
 
 export const PALETTES = {
@@ -112,6 +111,8 @@ export const WORLD_CITIES = [
   { id: 'losangeles', name: 'Los Ángeles', short: 'LA', tz: 'America/Los_Angeles', region: 'US' },
 ];
 
+export const PERU_2027_ISO = '2027-01-01T05:00:00Z';
+
 export const DEFAULT_STATE = {
   wish: 'Happy New Year',
   year: '2027',
@@ -120,7 +121,6 @@ export const DEFAULT_STATE = {
   theme: 'neon',
   horizon: 'citadel',
   cityId: 'lima',
-  isSharedEnvelope: false,
 };
 
 function sanitizeText(value, maxLen, fallback = '') {
@@ -129,61 +129,72 @@ function sanitizeText(value, maxLen, fallback = '') {
   return cleaned ? cleaned.slice(0, maxLen) : fallback;
 }
 
+/**
+ * Parses the current hash route:
+ *  - `#/<slug>` or `#/<slug>?abrir=1`  -> Supabase dedication landing
+ *  - `#to=...&from=...&m=...`          -> Legacy stateless wish envelope
+ *  - empty / `#/`                      -> Home giant neon countdown
+ */
+export function parseRoute() {
+  const rawHash = window.location.hash || '';
+  if (rawHash.startsWith('#/')) {
+    const stripped = rawHash.slice(2);
+    const [pathPart, queryPart = ''] = stripped.split('?');
+    const slug = decodeURIComponent(pathPart).replace(/^\/+|\/+$/g, '').toLowerCase();
+    if (!slug) return { type: 'home' };
+    const qs = new URLSearchParams(queryPart);
+    return {
+      type: 'dedication',
+      slug,
+      preview: qs.get('abrir') === '1' || qs.get('open') === '1',
+    };
+  }
+
+  const hashParams = new URLSearchParams(rawHash.replace(/^#/, ''));
+  const hasLegacy =
+    (hashParams.get('to') || '').trim() ||
+    (hashParams.get('from') || '').trim() ||
+    (hashParams.get('m') || '').trim();
+
+  if (hasLegacy) {
+    return {
+      type: 'legacy-wish',
+      to: sanitizeText(hashParams.get('to'), 24, ''),
+      from: sanitizeText(hashParams.get('from'), 24, ''),
+      wish: sanitizeText(hashParams.get('m'), 44, DEFAULT_STATE.wish),
+      year: sanitizeText(hashParams.get('year'), 8, DEFAULT_STATE.year),
+    };
+  }
+
+  return { type: 'home' };
+}
+
 export function readUrlState() {
   const params = new URLSearchParams(window.location.search);
-  const hashStr = window.location.hash.replace(/^#/, '');
-  const hash = new URLSearchParams(hashStr);
-
-  const hashTo = hash.get('to');
-  const hashFrom = hash.get('from');
-  const hashMsg = hash.get('m') || hash.get('wish');
-  const isSharedEnvelope = Boolean(
-    (hashTo && hashTo.trim()) || (hashFrom && hashFrom.trim()) || (hashMsg && hashMsg.trim())
-  );
-
-  const themeParam = hash.get('theme') || params.get('theme');
-  const horizonParam = hash.get('horizon') || params.get('horizon');
-  const cityParam = hash.get('city') || params.get('city');
-
+  const themeParam = params.get('theme');
+  const horizonParam = params.get('horizon');
+  const cityParam = params.get('city');
   return {
-    wish: sanitizeText(hashMsg || params.get('wish'), 44, DEFAULT_STATE.wish),
-    year: sanitizeText(hash.get('year') || params.get('year'), 8, DEFAULT_STATE.year),
-    to: sanitizeText(hashTo || params.get('to'), 24, DEFAULT_STATE.to),
-    from: sanitizeText(hashFrom || params.get('from'), 24, DEFAULT_STATE.from),
+    ...DEFAULT_STATE,
     theme: themeParam && PALETTES[themeParam] ? themeParam : DEFAULT_STATE.theme,
     horizon: horizonParam && HORIZONS[horizonParam] ? horizonParam : DEFAULT_STATE.horizon,
     cityId: WORLD_CITIES.some((c) => c.id === cityParam) ? cityParam : DEFAULT_STATE.cityId,
-    isSharedEnvelope,
   };
 }
 
-export function buildShareUrl(state) {
-  const base = window.location.href.split(/[?#]/)[0];
-  const q = new URLSearchParams();
-  if (state.theme && state.theme !== DEFAULT_STATE.theme) q.set('theme', state.theme);
-  if (state.horizon && state.horizon !== DEFAULT_STATE.horizon) q.set('horizon', state.horizon);
-  if (state.cityId && state.cityId !== DEFAULT_STATE.cityId) q.set('city', state.cityId);
-
-  const h = new URLSearchParams();
-  if (state.to) h.set('to', state.to);
-  if (state.from) h.set('from', state.from);
-  if (state.wish && state.wish !== DEFAULT_STATE.wish) h.set('m', state.wish);
-  if (state.year && state.year !== DEFAULT_STATE.year) h.set('year', state.year);
-  if (!h.has('to') && !h.has('from') && !h.has('m')) {
-    h.set('m', state.wish || DEFAULT_STATE.wish);
-  }
-
-  const query = q.toString();
-  const hash = h.toString().replace(/\+/g, '%20');
-  return `${base}${query ? `?${query}` : ''}${hash ? `#${hash}` : ''}`;
+export function buildDedicationUrl(slug, preview = false) {
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const clean = encodeURIComponent(String(slug || '').trim().toLowerCase());
+  return `${base}#/${clean}${preview ? '?abrir=1' : ''}`;
 }
 
-export function buildWhatsAppUrl(state) {
-  const url = buildShareUrl(state);
-  const intro = state.from
-    ? `${state.from} te envió fuegos artificiales de Año Nuevo ${state.year || '2027'} 🎆`
-    : `Te enviaron fuegos artificiales de Año Nuevo ${state.year || '2027'} 🎆`;
-  return `https://wa.me/?text=${encodeURIComponent(`${intro} ${url}`)}`;
+export function buildDedicationWhatsAppUrl(dedication, isUnlocked = false) {
+  const url = buildDedicationUrl(dedication.slug, false);
+  const recipient = dedication.recipient_name ? ` ${dedication.recipient_name}` : '';
+  const msg = isUnlocked
+    ? `Feliz Año Nuevo 2027${recipient} ✨ Te dejé una carta especial aquí: ${url}`
+    : `${dedication.pre_greeting || '¡Felices Fiestas!'}${recipient} 🎆 Preparé una dedicatoria para ti en 2027. Mírala ahora y regresa a medianoche para abrir la carta: ${url}`;
+  return `https://wa.me/?text=${encodeURIComponent(msg)}`;
 }
 
 export function detectDeviceTier(width = window.innerWidth) {
