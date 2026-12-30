@@ -151,6 +151,21 @@ class BrowserTests(unittest.TestCase):
         self.page.go_back()
         expect(self.page.locator("#story-landing")).to_be_visible()
 
+    def test_late_heart(self):
+        pending = []
+        self.page.route("**/rpc/ny2027_add_heart", lambda r: pending.append(r)
+                        if r.request.method == "POST" else self.serve(r))
+        self.visit("#/abierta")
+        expect(self.page.locator("#story-recipient")).to_have_text("Ana")
+        with self.page.expect_request("**/rpc/ny2027_add_heart"):
+            self.page.locator("#btn-send-heart").evaluate("button => button.click()")
+        self.page.evaluate("location.hash = '#/otra'")
+        expect(self.page.locator("#story-recipient")).to_have_text("Eva")
+        with self.page.expect_response("**/rpc/ny2027_add_heart"):
+            pending[0].fulfill(json=3, headers=self.headers)
+        self.page.wait_for_function("document.readyState === 'complete'")
+        expect(self.page.locator("#land-hearts-count")).to_have_text("12")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

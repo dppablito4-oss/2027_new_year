@@ -837,10 +837,12 @@ export class UIController {
     this.cb.onQuickShape('heart');
     try {
       const updated = await sendDedicationHeart(slug);
+      if (this.activeDedication?.slug !== slug) return;
       this.activeDedication.hearts = updated;
       this.el.landHeartsCount.textContent = String(updated);
     } catch (_) {
       this.heartSentForSlug.delete(slug);
+      if (this.activeDedication?.slug !== slug) return;
       this.el.btnSendHeart.classList.remove('is-sent');
       this.showToast('No se pudo enviar el corazón');
     }
