@@ -100,7 +100,7 @@
     <!-- Section 1: Hero pinned over fireworks with greeting + recipient name (+ optional countdown if anticipated before Jan 1) -->
     <section class="story-hero" aria-label="Saludo de Año Nuevo">
       <div class="story-hero-inner">
-        <h2 id="story-headline" class="neon-banner story-headline">Feliz Año Nuevo 2027</h2>
+        <h2 id="story-headline" class="neon-banner story-headline" tabindex="-1">Feliz Año Nuevo 2027</h2>
         <p id="story-recipient" class="story-recipient"></p>
         <div id="story-countdown-wrap" class="story-countdown-wrap" hidden>
           <div id="story-timer" class="neon-timer story-timer" role="timer" aria-live="off">--d --h --m --s</div>
@@ -168,7 +168,7 @@
 
     <!-- Section 3: Alternating Left/Right Glowing Wishes Timeline joined by dynamic luminous S-curve ribbon -->
     <section id="story-wishes-section" class="story-wishes-section" aria-label="Deseos para 2027" hidden>
-      <h3 class="story-section-title">Mis deseos para ti en 2027</h3>
+      <h3 class="story-section-title">Mis deseos para ti</h3>
       <div id="wishes-timeline-wrap" class="wishes-timeline-wrap">
         <svg id="timeline-ribbon-svg" class="timeline-ribbon" aria-hidden="true">
           <path id="ribbon-glow-path" class="ribbon-glow-path" fill="none"/>
@@ -180,8 +180,8 @@
 
     <!-- Section 4: Persistent closing actions -->
     <footer class="story-footer">
-      <button type="button" id="btn-create-own" class="primary-btn compact">Crear mi dedicatoria 2027</button>
-      <button type="button" id="btn-story-home" class="secondary-btn compact">Volver al inicio</button>
+      <button type="button" id="btn-create-own" class="primary-btn compact">Crear mi dedicatoria</button>
+      <button type="button" id="btn-story-home" class="secondary-btn compact">Volver al saludo</button>
     </footer>
   </main>
 

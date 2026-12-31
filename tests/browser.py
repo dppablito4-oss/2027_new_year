@@ -38,6 +38,7 @@ class BrowserTests(unittest.TestCase):
         self.server_time = "2026-12-30T17:00:00Z"
         self.fail_once = False
         self.created = []
+        self.wishes = ["Paz"]
         self.headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*",
                         "Access-Control-Allow-Methods": "POST, OPTIONS"}
 
@@ -70,7 +71,7 @@ class BrowserTests(unittest.TestCase):
         card = dict(slug=slug, recipient_name="Ana" if slug != "otra" else "Eva", sender_name="José",
                     server_now=self.server_time, unlock_at=MIDNIGHT, locked=locked)
         if not locked:
-            card.update(letter_body="Carta de prueba", wishes=["Paz"], hearts=12)
+            card.update(letter_body="Carta de prueba", wishes=self.wishes, hearts=12)
         return route.fulfill(body=json.dumps(card), content_type="application/json", headers=self.headers)
 
     def visit(self, route=""):
@@ -151,8 +152,13 @@ class BrowserTests(unittest.TestCase):
         self.page.click("#btn-read-letter")
         self.page.click("#btn-skip-typing")
         expect(self.page.locator("#story-typewriter")).to_have_text("Querida Ana")
+        preview_url = self.page.url
         self.page.click("#btn-mode-neon")
         expect(self.page.locator("#btn-result-wa")).to_be_visible()
+        self.assertEqual(self.page.url, preview_url)
+        self.page.click("#btn-result-open")
+        self.page.wait_for_function("window.scrollY === 0")
+        self.assertEqual(self.page.url, preview_url)
         self.assertEqual(len(self.created), 1)
 
     def test_small_screen_creator(self):
@@ -275,9 +281,48 @@ class BrowserTests(unittest.TestCase):
         self.page.touchscreen.tap(195, 816)
         expect(self.page.locator("#story-landing")).to_be_visible()
         self.page.keyboard.press("n")
-        expect(self.page.locator("#btn-more")).to_be_visible()
-        self.page.keyboard.press("h")
+        expect(self.page.locator("#story-landing")).to_be_visible()
         expect(self.page.locator("#btn-more")).to_be_hidden()
+        self.assertEqual(self.page.url, BASE + "#/abierta")
+
+    def test_return_to_same_dedication(self):
+        page = self.page
+        url = BASE + "#/abierta?vista=anticipada"
+        self.wishes = ["Paz", "Viajar juntos", "Cumplir nuestras metas", "Seguir aprendiendo", "Celebrar cada logro"]
+        self.visit("#/abierta?vista=anticipada")
+        page.click("#btn-read-letter")
+        page.click("#btn-skip-typing")
+        expect(page.locator("#story-typewriter")).to_have_text("Carta de prueba")
+        page.locator(".wish-node").last.scroll_into_view_if_needed()
+        page.wait_for_function("window.scrollY > 0")
+        nodes = page.locator(".wish-node")
+        expect(nodes).to_have_count(5)
+        columns = nodes.evaluate_all("nodes => nodes.map(node => node.getBoundingClientRect().left)")
+        self.assertEqual(len(set(columns)), 1)
+        expect(page.locator("#timeline-ribbon-svg")).to_be_hidden()
+        reads = []
+        page.on("request", lambda request: reads.append(request.url)
+                if request.url.endswith("/ny2027_read") else None)
+        for button in ("#btn-mode-neon", "#btn-story-home"):
+            page.click(button)
+            page.wait_for_function("window.scrollY === 0")
+            expect(page.locator("#story-headline")).to_be_focused()
+            expect(page.locator("#story-typewriter")).to_have_text("Carta de prueba")
+            self.assertEqual(page.url, url)
+        self.assertEqual(reads, [])
+        page.click("#btn-create-own")
+        expect(page.locator("#drawer-customize")).to_be_visible()
+        self.assertEqual(page.url, BASE + "#/")
+
+    def test_return_from_locked_greeting(self):
+        page = self.page
+        self.visit("#/espera")
+        expect(page.locator("#btn-mode-neon")).to_be_hidden()
+        page.click("#btn-ignite-pre")
+        page.click("#btn-mode-neon")
+        expect(page.locator("#btn-ignite-pre")).to_be_focused()
+        expect(page.locator("#story-landing")).to_be_hidden()
+        self.assertEqual(page.url, BASE + "#/espera")
 
     def test_navigation(self):
         self.visit("#/%")

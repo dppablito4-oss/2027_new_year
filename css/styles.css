@@ -952,7 +952,61 @@ body.neon-view .countdown-pill, body.story-mode .countdown-pill { display: none;
   .hud-dock .dock-btn { gap: 6px; }
   .hud-dock .dock-label { font-size: .875rem; }
   .story-hero-inner { max-width: 100%; }
-  .story-footer { flex-direction: column; }
+  .story-wishes-section {
+    width: min(100%, 540px);
+    padding: 44px 18px 32px;
+    scroll-margin-top: calc(50px + env(safe-area-inset-top));
+  }
+  .story-section-title {
+    margin-bottom: 20px;
+    font: 600 clamp(1.55rem, 6vw, 2rem)/1.2 var(--font-display);
+    text-shadow: 0 1px 6px #000, 0 0 14px #000, 0 0 24px var(--neon-a);
+  }
+  .timeline-ribbon { display: none; }
+  .wishes-timeline {
+    gap: 12px;
+    padding-inline-start: 22px;
+  }
+  .wish-node,
+  .wish-node.is-left,
+  .wish-node.is-right {
+    align-self: stretch;
+    width: 100%;
+    padding: 14px 16px;
+    text-align: start;
+    background: #090c17;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .wish-node:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    top: 23px;
+    left: -19px;
+    width: 2px;
+    height: calc(100% + 14px);
+    background: color-mix(in srgb, var(--neon-b) 65%, transparent);
+  }
+  .wish-node.is-left .wish-node-dot,
+  .wish-node.is-right .wish-node-dot {
+    top: 23px;
+    right: auto;
+    left: -23px;
+    width: 10px;
+    height: 10px;
+  }
+  .wish-node-text {
+    font: 400 1rem/1.55 var(--font-ui);
+  }
+  .story-footer {
+    width: min(100%, 420px);
+    flex-direction: column;
+    padding: 16px 18px max(32px, calc(env(safe-area-inset-bottom) + 20px));
+  }
   .story-footer button { min-height: 48px; font-size: .94rem; }
   .neon-hero { top: 41%; gap: 16px; }
   .neon-banner { font-size: clamp(2.05rem, 9.8vw, 3.2rem); }

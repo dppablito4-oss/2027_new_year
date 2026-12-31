@@ -215,9 +215,8 @@ export class UIController {
 
     // Dock
     this.el.btnModeNeon.addEventListener('click', () => {
-      const preview = this.lastCreated && this.activeDedication === this.lastCreated;
-      this.cb.onGoHome();
-      if (preview) this.toggleDrawer('customize');
+      if (this.isAuthorPreview()) this.toggleDrawer('customize');
+      else this.cb.onGoToStart();
     });
     this.el.btnCustomize.addEventListener('click', () => this.toggleDrawer('customize'));
     this.el.btnRehearse.addEventListener('click', () => {
@@ -255,7 +254,7 @@ export class UIController {
       this.resetCreatorForm();
       this.toggleDrawer('customize');
     });
-    this.el.btnStoryHome.addEventListener('click', () => this.cb.onGoHome());
+    this.el.btnStoryHome.addEventListener('click', () => this.scrollToGreeting());
 
     // Not-found
     this.el.btnNfCreate.addEventListener('click', () => {
@@ -393,9 +392,22 @@ export class UIController {
     });
 
     this.el.btnResultCopy.addEventListener('click', () => this.copyText(this.lastCreatedUrl, 'Enlace copiado'));
-    this.el.btnResultPre.addEventListener('click', () => this.closeAllDrawers());
-    this.el.btnResultOpen.addEventListener('click', () => this.closeAllDrawers());
-    this.el.btnResultNew.addEventListener('click', () => this.resetCreatorForm());
+    for (const link of [this.el.btnResultPre, this.el.btnResultOpen]) {
+      link.addEventListener('click', (event) => {
+        this.closeAllDrawers();
+        if (link.hash === location.hash) {
+          event.preventDefault();
+          this.scrollToGreeting();
+        }
+      });
+    }
+    this.el.btnResultNew.addEventListener('click', () => {
+      if (this.isAuthorPreview()) {
+        this.cb.onGoHome();
+        this.toggleDrawer('customize');
+      }
+      this.resetCreatorForm();
+    });
 
     this.el.btnApplyText.addEventListener('click', () => {
       const to = this.el.inputTo.value.trim();
@@ -694,6 +706,17 @@ export class UIController {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
+  scrollToGreeting() {
+    if (this.el.storyLanding.hidden) return false;
+    window.scrollTo({ top: 0 });
+    this.el.storyHeadline.focus({ preventScroll: true });
+    return true;
+  }
+
+  focusLockedGreeting() {
+    this.el.btnIgnitePre.focus({ preventScroll: true });
+  }
+
   showStoryLanding(dedication, { showCountdown = false } = {}) {
     this.activeDedication = dedication;
     this.serverOffset = dedication.server_now ? Date.parse(dedication.server_now) - Date.now() : 0;
@@ -858,6 +881,7 @@ export class UIController {
   drawTimelineRibbon(animateDraw = true) {
     const wrap = this.el.wishesTimelineWrap;
     const svg = this.el.timelineRibbonSvg;
+    if (getComputedStyle(svg).display === 'none') return;
     const nodes = Array.from(this.el.wishesTimeline.querySelectorAll('.wish-node'));
     if (nodes.length < 2) {
       this.el.ribbonGlowPath.setAttribute('d', '');
@@ -983,9 +1007,7 @@ export class UIController {
   setAnswersVisible(visible) { this.el.wishAnswers.hidden = !visible; }
 
   toggleAudioUI() {
-    const enabled = this.cb.onToggleAudio();
-    this.setAudioVisual(enabled);
-    this.showToast(enabled ? 'Audio activado' : 'Audio silenciado');
+    this.setAudioVisual(this.cb.onToggleAudio());
   }
 
   setAudioVisual(enabled) {
@@ -1015,12 +1037,16 @@ export class UIController {
     });
   }
 
+  isAuthorPreview() {
+    return Boolean(this.lastCreated && this.activeDedication === this.lastCreated);
+  }
+
   setNeonViewClass(enabled) {
     document.body.classList.toggle('neon-view', enabled);
     const home = enabled && !this.activeDedication;
-    const preview = this.lastCreated && this.activeDedication === this.lastCreated;
-    this.el.btnModeNeon.querySelector('span').textContent = preview ? 'Compartir' : 'Volver al inicio';
-    this.el.btnModeNeon.hidden = home;
+    const preview = this.isAuthorPreview();
+    this.el.btnModeNeon.querySelector('span').textContent = preview ? 'Compartir' : this.activeDedication ? 'Volver al saludo' : 'Volver al inicio';
+    this.el.btnModeNeon.hidden = enabled;
     this.el.btnCustomize.hidden = !home;
   }
 

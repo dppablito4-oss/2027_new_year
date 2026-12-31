@@ -68,6 +68,7 @@ class NocturneApp {
       onToggleAudio: () => this.sound.toggle(),
       onEnableAudio: () => this.sound.setEnabled(true),
       onGoHome: () => this.goHome(),
+      onGoToStart: () => this.goToStart(),
       onUnlockDue: (card) => this.refreshLockedCard(card),
       onSignatureSpark: (x, y) => {
         const clampedX = Math.max(24, Math.min(this.width - 24, x));
@@ -221,6 +222,19 @@ class NocturneApp {
   goHome() {
     if (location.hash !== '#/') history.pushState(null, '', '#/');
     this.handleRoute();
+  }
+
+  goToStart() {
+    if (!this.ui.activeDedication) return this.goHome();
+    if (this.ui.scrollToGreeting()) return;
+
+    // Return from the locked greeting animation without changing the card or its timer.
+    this.pyro.stopShow();
+    this.pyro.clearWords();
+    this.pyro.setAvoidCenter(true);
+    this.codePhase = 'fireworks';
+    this.ui.setNeonViewClass(true);
+    this.ui.focusLockedGreeting();
   }
 
   enterHome() {
@@ -462,7 +476,7 @@ class NocturneApp {
       if (e.code === 'Space' && tag === 'BODY' && !document.body.classList.contains('story-mode')) {
         e.preventDefault(); this.pyro.salvo(5);
       } else if (e.key === 'n' || e.key === 'N') {
-        this.goHome();
+        this.goToStart();
       } else if (e.key === 'r' || e.key === 'R') {
         this.ui.startRehearse10s();
       } else if (e.key === 'm' || e.key === 'M') {
