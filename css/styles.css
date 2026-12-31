@@ -107,14 +107,6 @@ body.story-mode .story-backdrop { opacity: 1; }
 }
 
 /* Visibility toggles */
-body.neon-view .countdown-pill,
-body.story-mode .countdown-pill {
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-  transform: scale(0.92);
-}
-
 body:not(.neon-view) .neon-hero,
 body.rehearsing .neon-hero,
 body.envelope-open .neon-hero,
@@ -196,7 +188,6 @@ body.zen-mode.zen-peek .zen-exit-pill { visibility: visible; opacity: 1; pointer
   color: rgba(255, 246, 239, 0.92);
   text-shadow: 0 0 18px var(--neon-a);
 }
-.neon-recipient[hidden] { display: none; }
 
 .neon-banner {
   position: relative;
@@ -264,7 +255,6 @@ body.zen-mode.zen-peek .zen-exit-pill { visibility: visible; opacity: 1; pointer
 .dedication-pre-cta {
   display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: auto;
 }
-.dedication-pre-cta[hidden] { display: none; }
 .dedication-pre-meta { margin: 0; font-size: 0.9rem; color: rgba(255, 246, 239, 0.82); max-width: 34ch; line-height: 1.45; }
 
 .sleek-glass-btn {
@@ -286,7 +276,6 @@ body.zen-mode.zen-peek .zen-exit-pill { visibility: visible; opacity: 1; pointer
   flex-direction: column;
   align-items: center;
 }
-.story-landing[hidden] { display: none; }
 
 /* Section 1: Hero */
 .story-hero {
@@ -328,7 +317,6 @@ body.zen-mode.zen-peek .zen-exit-pill { visibility: visible; opacity: 1; pointer
 }
 
 .story-countdown-wrap { margin-top: 8px; }
-.story-countdown-wrap[hidden] { display: none; }
 .story-timer { font-size: clamp(1.22rem, 4vw, 2.8rem); }
 
 /* Section 2: Unfolding SVG Envelope & Cursive Handwriting directly on canvas */
@@ -536,7 +524,6 @@ body.zen-mode.zen-peek .zen-exit-pill { visibility: visible; opacity: 1; pointer
   flex-direction: column;
   align-items: center;
 }
-.story-wishes-section[hidden] { display: none; }
 
 .story-section-title {
   margin: 0 0 clamp(32px, 6vh, 52px);
@@ -726,7 +713,6 @@ body.neon-view .countdown-pill, body.story-mode .countdown-pill { display: none;
   gap: 10px; padding: 24px 24px 16vh; text-align: center;
   background: radial-gradient(circle at 50% 42%, rgba(0,0,0,0.88), rgba(0,0,0,0.62) 72%); z-index: 28;
 }
-.wish-envelope[hidden] { display: none; }
 .env-title { margin: 0; max-width: 15em; font-family: var(--font-display); font-size: clamp(1.9rem, 6vw, 3.6rem); color: #FFFFFF; }
 .env-whom { margin: 0; font-family: var(--font-display); font-style: italic; font-size: 1.25rem; color: var(--gold); }
 .fuse-btn {
@@ -740,7 +726,6 @@ body.neon-view .countdown-pill, body.story-mode .countdown-pill { display: none;
   border: 1px solid var(--hairline-gold); background: var(--glass-strong); backdrop-filter: blur(20px);
   text-align: center; display: flex; flex-direction: column; gap: 12px; z-index: 18;
 }
-.not-found-card[hidden] { display: none; }
 .nf-title { margin: 0; font-size: 1.22rem; font-weight: 600; }
 .nf-slug { margin: 0; font-family: var(--font-mono); font-size: 0.8rem; color: var(--neon-b); word-break: break-all; }
 .nf-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
@@ -749,14 +734,12 @@ body.neon-view .countdown-pill, body.story-mode .countdown-pill { display: none;
   position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; z-index: 16;
 }
-.wish-answers[hidden] { display: none; }
 
 .code-panel {
   position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: calc(86px + env(safe-area-inset-bottom));
   width: min(404px, calc(100vw - 28px)); border-radius: var(--radius-md);
   border: 1px solid var(--hairline-gold); background: var(--glass-strong); backdrop-filter: blur(18px); overflow: hidden; z-index: 15;
 }
-.code-panel[hidden] { display: none; }
 .code-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--hairline); }
 .code-tabs { display: flex; gap: 10px; font-family: var(--font-mono); font-size: 0.68rem; white-space: nowrap; }
 .code-tab-muted { color: var(--champagne-dim); }
@@ -778,7 +761,6 @@ body.neon-view .countdown-pill, body.story-mode .countdown-pill { display: none;
   position: fixed; max-width: 280px; padding: 12px 14px; border-radius: var(--radius-md);
   border: 1px solid var(--hairline-gold); background: var(--glass-strong); backdrop-filter: blur(16px); z-index: 25;
 }
-.wish-popover[hidden] { display: none; }
 .wish-popover-head { display: flex; justify-content: space-between; margin-bottom: 6px; }
 .wish-popover-tag { font-size: 0.68rem; color: var(--gold); }
 .wish-popover-text { margin: 0 0 6px; font-size: 0.88rem; }
@@ -789,13 +771,11 @@ body.neon-view .countdown-pill, body.story-mode .countdown-pill { display: none;
   min-height: 40px; padding: 8px 18px; border-radius: var(--radius-pill);
   border: 1px solid var(--hairline-gold); background: var(--glass-strong); color: var(--gold); font-size: 0.78rem; cursor: pointer; z-index: 30;
 }
-.zen-exit-pill[hidden] { display: none; }
 
 /* ==========================================================================
    Drawers & Enhanced Creator Controls
    ========================================================================== */
 .drawer-scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.58); z-index: 18; }
-.drawer-scrim[hidden] { display: none; }
 
 .drawer {
   position: fixed; left: 0; right: 0; bottom: 0; max-height: 85dvh;
@@ -805,7 +785,6 @@ body.neon-view .countdown-pill, body.story-mode .countdown-pill { display: none;
   z-index: 20; padding-bottom: env(safe-area-inset-bottom);
   animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.drawer[hidden] { display: none; }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
 .drawer-handle { width: 38px; height: 4px; margin: 10px auto 2px; border-radius: 999px; background: rgba(255,246,239,0.22); flex-shrink: 0; }
@@ -944,7 +923,6 @@ body.neon-view .countdown-pill, body.story-mode .countdown-pill { display: none;
   padding: 9px 18px; border-radius: var(--radius-pill); border: 1px solid var(--hairline-gold);
   background: var(--glass-strong); color: var(--champagne); font-size: 0.875rem; width: max-content; max-width: 92vw; text-align: center; z-index: 40;
 }
-.toast[hidden] { display: none; }
 
 @media (max-width: 767px) {
   .home-link:not([hidden]) + .countdown-pill { display: none; }

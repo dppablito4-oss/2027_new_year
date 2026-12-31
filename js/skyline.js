@@ -15,8 +15,10 @@ export class SkylineRenderer {
     this.cache = document.createElement('canvas');
     this.cacheCtx = this.cache.getContext('2d');
     this.clock = { x: 0, y: 0, r: 22 };
-    this.searchlights = [];
-    this.burstGlow = 0;
+    this.clockFaceGrad = null;
+    this.clockFaceCtx = null;
+    this.clockFaceR = 0;
+    this.clockFaceColor = null;
   }
 
   resize(width, height, horizonY, horizonId, palette, starCount = 90) {
@@ -41,10 +43,6 @@ export class SkylineRenderer {
     if (this.horizonId === horizonId) return;
     this.horizonId = horizonId;
     this.buildScene();
-  }
-
-  triggerFlash(strength = 1) {
-    this.burstGlow = Math.min(1, this.burstGlow + strength * 0.65);
   }
 
   seeded(seed) {
@@ -78,7 +76,6 @@ export class SkylineRenderer {
 
     ctx.clearRect(0, 0, this.cache.width, this.cache.height);
     this.windows = [];
-    this.searchlights = [];
 
     if (this.horizonId === 'lima') this.buildLima(ctx, w, hy);
     else if (this.horizonId === 'orbital') this.buildOrbital(ctx, w, hy);
@@ -216,7 +213,6 @@ export class SkylineRenderer {
     ctx.globalAlpha = 1;
 
     this.clock = { x: tx, y: ty + tw * 0.78, r: tw * 0.34 };
-    this.searchlights = [w * 0.28, w * 0.72, w * 0.9];
   }
 
   buildLima(ctx, w, hy) {
@@ -289,7 +285,6 @@ export class SkylineRenderer {
     ctx.globalAlpha = 1;
 
     this.clock = { x: lx, y: lyBase - lh - 3, r: 0 };
-    this.searchlights = [lx, w * 0.72];
   }
 
   buildOrbital(ctx, w, hy) {
@@ -341,20 +336,20 @@ export class SkylineRenderer {
     ctx.restore();
 
     this.clock = { x: cx, y: hy - arcR * 0.42, r: 0 };
-    this.searchlights = [w * 0.25, w * 0.5, w * 0.75];
   }
 
   draw(ctx, time, dt, parallaxX = 0, showClockSpin = 0, reducedMotion = false, flashes = []) {
     // 1. Sharp twinkling micro-stars
+    ctx.fillStyle = '#FFF6EF';
     for (let i = 0; i < this.stars.length; i++) {
       const s = this.stars[i];
       const twinkle = reducedMotion ? 1 : 0.55 + 0.45 * Math.sin(time * s.speed + s.phase);
-      ctx.fillStyle = `rgba(255, 246, 239, ${(s.baseAlpha * twinkle).toFixed(3)})`;
+      ctx.globalAlpha = s.baseAlpha * twinkle;
       ctx.fillRect(s.x + parallaxX * 0.22, s.y, s.size, s.size);
     }
+    ctx.globalAlpha = 1;
 
     // 2. Subtle colored horizon glow reacting to active firework bursts
-    this.burstGlow = Math.max(0, this.burstGlow - dt * 1.4);
     if (flashes && flashes.length) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -389,30 +384,45 @@ export class SkylineRenderer {
 
   drawClockDial(ctx, cx, cy, r, time, spinFactor) {
     ctx.save();
-    const face = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.15);
-    face.addColorStop(0, '#FFFFFF');
-    face.addColorStop(0.75, this.palette ? this.palette.clockGlow : '#FFCF68');
-    face.addColorStop(1, 'rgba(255, 207, 104, 0)');
-    ctx.fillStyle = face;
+    ctx.translate(cx, cy);
+    const glowColor = this.palette ? this.palette.clockGlow : '#FFCF68';
+    if (
+      !this.clockFaceGrad ||
+      this.clockFaceCtx !== ctx ||
+      this.clockFaceR !== r ||
+      this.clockFaceColor !== glowColor
+    ) {
+      const face = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.15);
+      face.addColorStop(0, '#FFFFFF');
+      face.addColorStop(0.75, glowColor);
+      face.addColorStop(1, 'rgba(255, 207, 104, 0)');
+      this.clockFaceGrad = face;
+      this.clockFaceCtx = ctx;
+      this.clockFaceR = r;
+      this.clockFaceColor = glowColor;
+    }
+    ctx.fillStyle = this.clockFaceGrad;
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 1.15, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = '#1B140A';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.strokeStyle = '#1B140A';
     ctx.lineWidth = 1.2;
+    ctx.beginPath();
     for (let h = 0; h < 12; h++) {
       const a = (h / 12) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * r * 0.72, cy + Math.sin(a) * r * 0.72);
-      ctx.lineTo(cx + Math.cos(a) * r * 0.9, cy + Math.sin(a) * r * 0.9);
-      ctx.stroke();
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      ctx.moveTo(ca * r * 0.72, sa * r * 0.72);
+      ctx.lineTo(ca * r * 0.9, sa * r * 0.9);
     }
+    ctx.stroke();
 
     let minAngle;
     let hourAngle;
@@ -432,17 +442,17 @@ export class SkylineRenderer {
     ctx.strokeStyle = '#120C04';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(hourAngle) * r * 0.52, cy + Math.sin(hourAngle) * r * 0.52);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(hourAngle) * r * 0.52, Math.sin(hourAngle) * r * 0.52);
     ctx.stroke();
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(minAngle) * r * 0.78, cy + Math.sin(minAngle) * r * 0.78);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(minAngle) * r * 0.78, Math.sin(minAngle) * r * 0.78);
     ctx.stroke();
     ctx.fillStyle = '#120C04';
     ctx.beginPath();
-    ctx.arc(cx, cy, 1.8, 0, Math.PI * 2);
+    ctx.arc(0, 0, 1.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }

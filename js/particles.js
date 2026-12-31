@@ -108,7 +108,6 @@ export class PyroEngine {
     this.smoke = [];
     this.lanterns = [];
     this.chargeState = null;
-    this.wordBox = null;
 
     // Show director queue
     this.script = [];
@@ -121,7 +120,6 @@ export class PyroEngine {
 
     this.onSoundLaunch = null;
     this.onSoundBurst = null;
-    this.onSoundChime = null;
   }
 
   configure(width, height, horizonY, maxSparks, calm = false) {
@@ -428,7 +426,6 @@ export class PyroEngine {
     const totalH = lay.lines.length * lay.f * 1.04;
     const startY = (top + bottom) / 2 - totalH / 2 + lay.f * 0.52;
     const budget = (this.width < 768 ? 720 : 1120) / lay.lines.length;
-    this.wordBox = [startY - lay.f * 0.58, startY - lay.f * 0.58 + totalH];
 
     lay.lines.forEach((line, i) => {
       const cy = startY + i * lay.f * 1.04;
@@ -471,7 +468,6 @@ export class PyroEngine {
   clearWords() {
     this.letters.forEach((l) => { l.hold = 0; });
     this.shells = this.shells.filter((s) => !s.then);
-    this.wordBox = null;
   }
 
   playShow(script, { loop = false, onEnd = null } = {}) {

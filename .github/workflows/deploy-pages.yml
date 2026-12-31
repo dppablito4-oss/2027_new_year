@@ -36,6 +36,20 @@ jobs:
           echo "Staged files:"
           find _site -maxdepth 3 -type f | sort
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run browser regression tests
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright
+          CHROMIUM=$(command -v google-chrome || command -v chromium || true)
+          if [ -z "$CHROMIUM" ]; then
+            python3 -m playwright install chromium
+          fi
+          CHROMIUM="$CHROMIUM" python3 tests/browser.py
+
       - name: Setup Pages
         uses: actions/configure-pages@v6
 

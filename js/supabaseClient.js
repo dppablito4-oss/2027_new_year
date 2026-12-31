@@ -49,6 +49,7 @@ async function insertRow(body) {
       'Content-Type': 'application/json',
     }),
     body: JSON.stringify({ p_card: body }),
+    signal: AbortSignal.timeout(12000),
   });
   const data = await res.json().catch(() => null);
   return { res, data };
@@ -94,6 +95,7 @@ export async function sendDedicationHeart(slug) {
     method: 'POST',
     headers: baseHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ p_slug: clean }),
+    signal: AbortSignal.timeout(12000),
   });
   if (!res.ok) {
     throw new Error('No se pudo registrar tu corazón.');

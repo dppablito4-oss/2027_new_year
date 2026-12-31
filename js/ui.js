@@ -1,106 +1,47 @@
 /**
- * Nocturne 2027 — UI Controller & Full-Page Vertical Story Engine.
- * Handles: 8 relationship presets, 7 AMOLED color themes, auto-hashed URLs,
- * slow unfolding SVG envelope, cursive handwriting typewriter, signature spark,
- * alternating wishes timeline with dynamic glowing SVG S-curve ribbon.
+ * Nocturne 2027 — UI Facade Controller.
+ * Composes CreatorController, StoryController, and ClockController, and manages
+ * drawers/inert/scrim, overlays, Zen mode, code panel, wish lanterns, toast,
+ * clipboard copy, and PNG postcard capture.
  */
 
-import {
-  PALETTES,
-  HORIZONS,
-  WORLD_CITIES,
-  PERU_2027_ISO,
-  generateShortHash,
-  composeUniqueSlug,
-  buildDedicationUrl,
-  buildDedicationWhatsAppUrl,
-} from './config.js';
-import { RELATIONSHIP_PRESETS, GENERAL_WISHES } from './presets.js';
-import { createDedication, sendDedicationHeart } from './supabaseClient.js';
+import { PALETTES, WORLD_CITIES } from './config.js';
+import { CreatorController } from './creator.js';
+import { StoryController } from './story.js';
+import { ClockController } from './clock.js';
 
 const WISH_STORAGE_KEY = 'nocturne2027_wishes';
-const MAX_TIMELINE_WISHES = 10;
 
 export class UIController {
   constructor(callbacks) {
     this.cb = callbacks;
     this.state = callbacks.getState();
     this.activeDrawer = null;
+    this.returnFocus = null;
+    this.retryAction = null;
     this.toastTimer = null;
     this.zenPeekTimer = null;
     this.wakeLock = null;
     this.wishes = this.loadWishes();
-
-    // Active Supabase dedication & creator state
     this.activeDedication = null;
-    this.storyShowCountdown = false;
-    this.selectedRelationship = 'novios';
-    this.selectedTimelineWishes = [];
-    this.showGeneralWishes = false;
-    this.unlockNowChoice = true; // default: Anticipado (abrir ya) so users can share immediately
-    this.creatorStep = 0;
-    this.draft = {};
-    this.currentHash = generateShortHash(6);
-    this.lastCreatedUrl = '';
-    this.heartSentForSlug = new Set();
-
-    // Handwriting & scroll observers
-    this.typeTimer = null;
-    this.fullLetterText = '';
-    this.storyObservers = [];
-    this.ribbonResizeHandler = null;
-    this.ribbonRaf = null;
-
-    // Countdown & rehearsal
-    this.rehearseTargetMs = null;
-    this.rehearseLastSec = null;
-    this.lastLiveMidnightFired = {};
-    this.midnights = new Map(WORLD_CITIES.map(city => [city.id, this.getTargetMidnightMs(city.tz)]));
-    this.lastCreated = null;
 
     this.el = {
       cdPill: document.getElementById('countdown-pill'),
       cdCity: document.getElementById('cd-city'),
-      cdDigits: document.getElementById('cd-digits'),
       neonRecipient: document.getElementById('neon-recipient'),
       neonBanner: document.getElementById('neon-banner'),
-      neonTimer: document.getElementById('neon-timer'),
       dedicationPreCta: document.getElementById('dedication-pre-cta'),
       dedicationPreMeta: document.getElementById('dedication-pre-meta'),
       btnIgnitePre: document.getElementById('btn-ignite-pre'),
-
-      storyLanding: document.getElementById('story-landing'),
-      storyHeadline: document.getElementById('story-headline'),
-      storyRecipient: document.getElementById('story-recipient'),
-      storyCountdownWrap: document.getElementById('story-countdown-wrap'),
-      storyTimer: document.getElementById('story-timer'),
-      btnReadLetter: document.getElementById('btn-read-letter'),
-      storyLetterSection: document.getElementById('story-letter-section'),
-      storyEnvelopeSvg: document.getElementById('story-envelope-svg'),
-      storySalutation: document.getElementById('story-salutation'),
-      storyTypewriter: document.getElementById('story-typewriter'),
-      typewriterCursor: document.getElementById('typewriter-cursor'),
-      btnSkipTyping: document.getElementById('btn-skip-typing'),
-      storySignatureWrap: document.getElementById('story-signature-wrap'),
-      storySignature: document.getElementById('story-signature'),
-      signatureSpark: document.getElementById('signature-spark'),
-      btnSendHeart: document.getElementById('btn-send-heart'),
-      landHeartsCount: document.getElementById('land-hearts-count'),
-      storyWishesSection: document.getElementById('story-wishes-section'),
-      wishesTimelineWrap: document.getElementById('wishes-timeline-wrap'),
-      timelineRibbonSvg: document.getElementById('timeline-ribbon-svg'),
-      ribbonGlowPath: document.getElementById('ribbon-glow-path'),
-      ribbonCorePath: document.getElementById('ribbon-core-path'),
-      wishesTimeline: document.getElementById('wishes-timeline'),
-      btnCreateOwn: document.getElementById('btn-create-own'),
-      btnStoryHome: document.getElementById('btn-story-home'),
 
       wishEnvelope: document.getElementById('wish-envelope'),
       envWho: document.getElementById('env-who'),
       envWhom: document.getElementById('env-whom'),
       btnLightFuse: document.getElementById('btn-light-fuse'),
       notFoundCard: document.getElementById('dedication-not-found'),
+      nfTitle: document.getElementById('nf-title'),
       nfSlug: document.getElementById('nf-slug'),
+      btnNfRetry: document.getElementById('btn-nf-retry'),
       btnNfCreate: document.getElementById('btn-nf-create'),
       btnNfHome: document.getElementById('btn-nf-home'),
       wishAnswers: document.getElementById('wish-answers'),
@@ -131,46 +72,6 @@ export class UIController {
       drawerWishes: document.getElementById('drawer-wishes'),
       drawerWorld: document.getElementById('drawer-world'),
 
-      creatorTitle: document.getElementById('title-customize'),
-      creatorActions: document.getElementById('creator-actions'),
-      creatorSteps: document.querySelectorAll('.creator-step'),
-      stepLabel: document.getElementById('step-label'),
-      stepTrack: document.getElementById('step-track'),
-      btnPrevious: document.getElementById('btn-previous'),
-      resultTiming: document.getElementById('result-timing'),
-      resultRecipient: document.getElementById('result-recipient'),
-      dedicationResult: document.getElementById('dedication-result'),
-      resultUrl: document.getElementById('result-url'),
-      btnResultCopy: document.getElementById('btn-result-copy'),
-      btnResultWa: document.getElementById('btn-result-wa'),
-      btnResultPre: document.getElementById('btn-result-pre'),
-      btnResultOpen: document.getElementById('btn-result-open'),
-      btnResultNew: document.getElementById('btn-result-new'),
-
-      dedicationForm: document.getElementById('dedication-form'),
-      relationshipGrid: document.getElementById('relationship-grid'),
-      paletteGrid: document.getElementById('palette-grid'),
-      horizonGrid: document.getElementById('horizon-grid'),
-      inputTo: document.getElementById('input-to'),
-      inputFrom: document.getElementById('input-from'),
-      inputSlug: document.getElementById('input-slug'),
-      btnRegenHash: document.getElementById('btn-regen-hash'),
-      slugPreviewFull: document.getElementById('slug-preview-full'),
-      inputLetter: document.getElementById('input-letter'),
-      btnFillSampleLetter: document.getElementById('btn-fill-sample-letter'),
-      letterCharCount: document.getElementById('letter-char-count'),
-      selectedWishesCount: document.getElementById('selected-wishes-count'),
-      btnToggleGeneralWishes: document.getElementById('btn-toggle-general-wishes'),
-      presetWishesList: document.getElementById('preset-wishes-list'),
-      inputCustomWish: document.getElementById('input-custom-wish'),
-      btnAddCustomWish: document.getElementById('btn-add-custom-wish'),
-      selectedWishesList: document.getElementById('selected-wishes-list'),
-      unlockNow: document.getElementById('unlock-now'),
-      unlockMidnight: document.getElementById('unlock-midnight'),
-      btnSaveDedication: document.getElementById('btn-save-dedication'),
-      btnApplyText: document.getElementById('btn-apply-text'),
-      btnCapturePng: document.getElementById('btn-capture-png'),
-
       wishForm: document.getElementById('wish-form'),
       inputWishCapsule: document.getElementById('input-wish-capsule'),
       wishCharCount: document.getElementById('wish-char-count'),
@@ -181,24 +82,79 @@ export class UIController {
       wishPopoverText: document.getElementById('wish-popover-text'),
       wishPopoverMeta: document.getElementById('wish-popover-meta'),
       btnClosePopover: document.getElementById('btn-close-popover'),
-      worldList: document.getElementById('world-list'),
-      worldProgressPct: document.getElementById('world-progress-pct'),
-      worldProgressFill: document.getElementById('world-progress-fill'),
-      worldProgressTrack: document.getElementById('world-progress-track'),
       toast: document.getElementById('toast'),
       liveStatus: document.getElementById('live-status'),
     };
 
+    this.creator = new CreatorController({
+      getState: () => this.cb.getState(),
+      isCustomizeDrawerOpen: () => this.activeDrawer === 'customize',
+      isAuthorPreview: () => this.isAuthorPreview(),
+      setCustomizeLabel: (label) => { this.el.btnCustomize.querySelector('span').textContent = label; },
+      closeAllDrawers: (opts) => this.closeAllDrawers(opts),
+      openCustomizeDrawer: () => this.toggleDrawer('customize'),
+      exitStoryMode: () => this.exitStoryMode(),
+      hideAllOverlays: () => this.hideAllOverlays(),
+      scrollToGreeting: () => this.scrollToGreeting(),
+      goHome: () => this.cb.onGoHome(),
+      selectTheme: (themeId) => { this.cb.onSelectTheme(themeId); this.syncFromState(); },
+      selectHorizon: (horizonId) => { this.cb.onSelectHorizon(horizonId); this.syncFromState(); },
+      previewSkyWrite: (patch) => this.cb.onPreviewSkyWrite(patch),
+      quickSalvo: () => this.cb.onQuickSalvo(),
+      capturePostcard: () => this.capturePostcard(),
+      copyText: (text, msg) => this.copyText(text, msg),
+      showToast: (msg) => this.showToast(msg),
+    });
+
+    this.story = new StoryController({
+      getActiveDedication: () => this.activeDedication,
+      setActiveDedication: (dedication) => { this.activeDedication = dedication; },
+      setServerOffset: (offset) => { this.clock.serverOffset = offset; },
+      closeAllDrawers: (opts) => this.closeAllDrawers(opts),
+      cancelUnlock: () => this.clock.cancelUnlock(),
+      hideAllOverlays: () => this.hideAllOverlays(),
+      setNeonViewClass: (enabled) => this.setNeonViewClass(enabled),
+      updateCountdown: () => this.clock.updateCountdown(),
+      startNewDedication: () => this.startNewDedication(),
+      onSignatureSpark: (x, y) => this.cb.onSignatureSpark(x, y),
+      onQuickHeart: () => this.cb.onQuickShape('heart'),
+      showToast: (msg) => this.showToast(msg),
+    });
+
+    this.clock = new ClockController({
+      getState: () => this.state,
+      getActiveDedication: () => this.activeDedication,
+      getActiveDrawer: () => this.activeDrawer,
+      isStoryShowCountdown: () => this.story.storyShowCountdown,
+      onStoryMidnight: () => this.story.onMidnightReached(),
+      setStoryTimerText: (text) => this.story.setCountdownText(text),
+      onSelectCity: (cityId) => {
+        this.cb.onSelectCity(cityId);
+        this.syncFromState();
+        this.clock.updateCountdown();
+      },
+      onStartRehearsal: () => this.cb.onStartRehearsal(),
+      onCountdownSecond: (sec) => this.cb.onCountdownSecond(sec),
+      onMidnightFinale: (isRehearsal) => this.cb.onMidnightFinale(isRehearsal),
+      onUnlockDue: (card) => this.cb.onUnlockDue(card),
+      exitStoryMode: () => this.exitStoryMode(),
+      closeAllDrawers: (opts) => this.closeAllDrawers(opts),
+      hideAllOverlays: () => this.hideAllOverlays(),
+      showToast: (msg) => this.showToast(msg),
+    });
+
     this.initControls();
-    this.showCreatorStep(0);
-    this.selectRelationship('novios', true);
     this.syncFromState();
     this.renderWishList();
-    this.buildWorldList();
-    this.updateSlugPreview();
-    this.updateCountdown();
-    this.startCountdownLoop();
+    this.clock.startCountdownLoop();
   }
+
+  get creatorStep() { return this.creator.creatorStep; }
+  get lastCreated() { return this.creator.lastCreated; }
+  get nextUnlockCheck() { return this.clock.nextUnlockCheck; }
+  set nextUnlockCheck(value) { this.clock.nextUnlockCheck = value; }
+  get serverOffset() { return this.clock.serverOffset; }
+  set serverOffset(value) { this.clock.serverOffset = value; }
 
   initControls() {
     this.el.cdPill.addEventListener('click', () => this.toggleDrawer('world'));
@@ -213,7 +169,7 @@ export class UIController {
     this.el.btnZen.addEventListener('click', () => this.setZenMode(true));
     this.el.btnExitZen.addEventListener('click', () => this.setZenMode(false));
 
-    // Dock
+    // Dock & top navigation
     this.el.btnModeNeon.addEventListener('click', () => {
       if (this.isAuthorPreview()) this.toggleDrawer('customize');
       else this.cb.onGoToStart();
@@ -238,38 +194,15 @@ export class UIController {
       this.cb.onLightFuse();
     });
 
-    // Story landing controls
-    this.el.btnReadLetter.addEventListener('click', () => {
-      this.el.storyLetterSection.scrollIntoView({ block: 'start' });
-      const target = this.el.btnSkipTyping.hidden ? this.el.storySalutation : this.el.btnSkipTyping;
-      target.focus({ preventScroll: true });
+    // Not-found & load error actions
+    this.el.btnNfRetry.addEventListener('click', () => {
+      if (typeof this.retryAction === 'function') this.retryAction();
     });
-    this.el.btnSkipTyping.addEventListener('click', () => {
-      this.finishTypingNow();
-      this.el.storySalutation.focus({ preventScroll: true });
-    });
-    this.el.btnSendHeart.addEventListener('click', () => this.handleSendHeart());
-    this.el.btnCreateOwn.addEventListener('click', () => {
-      this.cb.onGoHome();
-      this.resetCreatorForm();
-      this.toggleDrawer('customize');
-    });
-    this.el.btnStoryHome.addEventListener('click', () => this.scrollToGreeting());
-
-    // Not-found
-    this.el.btnNfCreate.addEventListener('click', () => {
-      this.cb.onGoHome();
-      this.resetCreatorForm();
-      this.toggleDrawer('customize');
-    });
+    this.el.btnNfCreate.addEventListener('click', () => this.startNewDedication());
     this.el.btnNfHome.addEventListener('click', () => this.cb.onGoHome());
 
     // Legacy answers
-    this.el.btnAnswerReply.addEventListener('click', () => {
-      this.cb.onGoHome();
-      this.resetCreatorForm();
-      this.toggleDrawer('customize');
-    });
+    this.el.btnAnswerReply.addEventListener('click', () => this.startNewDedication());
     this.el.btnAnswerNeon.addEventListener('click', () => this.cb.onGoHome());
 
     // Code overlay quick buttons
@@ -290,141 +223,6 @@ export class UIController {
     this.el.btnClosePopover.addEventListener('click', () => {
       this.el.wishPopover.hidden = true;
     });
-
-    // Build Relationship Preset buttons
-    Object.values(RELATIONSHIP_PRESETS).forEach((preset) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'rel-chip';
-      btn.setAttribute('role', 'radio');
-      btn.dataset.relId = preset.id;
-      btn.setAttribute('aria-checked', 'false');
-      btn.textContent = preset.label;
-      btn.addEventListener('click', () => this.selectRelationship(preset.id, false));
-      this.el.relationshipGrid.appendChild(btn);
-    });
-
-    // Build 7 AMOLED color palette cards
-    Object.values(PALETTES).forEach((pal) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'palette-card';
-      btn.setAttribute('role', 'radio');
-      btn.dataset.paletteId = pal.id;
-      btn.setAttribute('aria-checked', String(pal.id === this.state.theme));
-      const swatches = document.createElement('div');
-      swatches.className = 'palette-swatches';
-      [pal.neonA, pal.neonB].forEach((hex) => {
-        const dot = document.createElement('span');
-        dot.className = 'swatch-dot';
-        dot.style.backgroundColor = hex;
-        swatches.appendChild(dot);
-      });
-      const name = document.createElement('span');
-      name.className = 'palette-name';
-      name.textContent = pal.name;
-      btn.append(swatches, name);
-      btn.addEventListener('click', () => {
-        this.draft.customTheme = true;
-        this.cb.onSelectTheme(pal.id);
-        this.state = this.cb.getState();
-        this.syncFromState();
-      });
-      this.el.paletteGrid.appendChild(btn);
-    });
-
-    // Horizon cards
-    Object.values(HORIZONS).forEach((hor) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'horizon-card';
-      btn.setAttribute('role', 'radio');
-      btn.dataset.horizonId = hor.id;
-      btn.setAttribute('aria-checked', String(hor.id === this.state.horizon));
-      btn.textContent = hor.name;
-      btn.addEventListener('click', () => {
-        this.cb.onSelectHorizon(hor.id);
-        this.state = this.cb.getState();
-        this.syncFromState();
-      });
-      this.el.horizonGrid.appendChild(btn);
-    });
-
-    // Creator form events
-    this.el.inputTo.addEventListener('input', () => this.updateSlugPreview());
-    this.el.inputSlug.addEventListener('input', () => this.updateSlugPreview());
-    this.el.btnRegenHash.addEventListener('click', () => {
-      this.currentHash = generateShortHash(6);
-      this.updateSlugPreview();
-    });
-    this.el.btnFillSampleLetter.addEventListener('click', () => {
-      const preset = RELATIONSHIP_PRESETS[this.selectedRelationship];
-      if (preset) {
-        this.el.inputLetter.value = preset.sampleLetter;
-        this.el.letterCharCount.textContent = `${preset.sampleLetter.length} / 2000`;
-      }
-    });
-    this.el.inputLetter.addEventListener('input', () => {
-      this.el.letterCharCount.textContent = `${this.el.inputLetter.value.length} / 2000`;
-    });
-
-    this.el.btnToggleGeneralWishes.addEventListener('click', () => {
-      this.showGeneralWishes = !this.showGeneralWishes;
-      this.el.btnToggleGeneralWishes.textContent = this.showGeneralWishes ? 'Ver de temática' : 'Ver generales';
-      this.renderPresetWishesList();
-    });
-
-    this.el.btnAddCustomWish.addEventListener('click', () => this.addCustomTimelineWish());
-    this.el.inputCustomWish.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        this.addCustomTimelineWish();
-      }
-    });
-
-    this.el.unlockNow.addEventListener('click', () => this.setUnlockChoice(true));
-    this.el.unlockMidnight.addEventListener('click', () => this.setUnlockChoice(false));
-
-    this.el.btnPrevious.addEventListener('click', () => this.showCreatorStep(this.creatorStep - 1));
-    this.el.dedicationForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      this.advanceCreator();
-    });
-
-    this.el.btnResultCopy.addEventListener('click', () => this.copyText(this.lastCreatedUrl, 'Enlace copiado'));
-    for (const link of [this.el.btnResultPre, this.el.btnResultOpen]) {
-      link.addEventListener('click', (event) => {
-        this.closeAllDrawers();
-        if (link.hash === location.hash) {
-          event.preventDefault();
-          this.scrollToGreeting();
-        }
-      });
-    }
-    this.el.btnResultNew.addEventListener('click', () => {
-      if (this.isAuthorPreview()) {
-        this.cb.onGoHome();
-        this.toggleDrawer('customize');
-      }
-      this.resetCreatorForm();
-    });
-
-    this.el.btnApplyText.addEventListener('click', () => {
-      const to = this.el.inputTo.value.trim();
-      const from = this.el.inputFrom.value.trim();
-      const preset = RELATIONSHIP_PRESETS[this.selectedRelationship];
-      this.closeAllDrawers();
-      this.exitStoryMode();
-      this.hideAllOverlays();
-      this.cb.onPreviewSkyWrite({
-        to,
-        from,
-        wish: (preset && preset.defaultHeadline) || 'Feliz Año Nuevo',
-        year: '2027',
-      });
-    });
-
-    this.el.btnCapturePng.addEventListener('click', () => this.capturePostcard());
 
     // Floating lanterns wish capsule form
     this.el.inputWishCapsule.addEventListener('input', () => {
@@ -457,497 +255,29 @@ export class UIController {
     });
   }
 
-  /* ==================== Creator Helpers ==================== */
-  selectRelationship(relId, silent = false) {
-    const preset = RELATIONSHIP_PRESETS[relId] || RELATIONSHIP_PRESETS.novios;
-    const previous = RELATIONSHIP_PRESETS[this.selectedRelationship];
-    const changed = this.selectedRelationship !== preset.id;
-    this.selectedRelationship = preset.id;
-    this.showGeneralWishes = false;
-    this.el.btnToggleGeneralWishes.textContent = 'Ver generales';
-
-    this.el.relationshipGrid.querySelectorAll('.rel-chip').forEach((btn) => {
-      btn.setAttribute('aria-checked', String(btn.dataset.relId === preset.id));
-    });
-
-    // Apply matching color theme & sample wishes on interactive click
-    if (!silent && changed) {
-      if (!this.draft.customTheme) this.cb.onSelectTheme(preset.defaultTheme);
-      if (!this.el.inputLetter.value.trim() || this.el.inputLetter.value === previous?.sampleLetter) {
-        this.el.inputLetter.value = preset.sampleLetter;
-        this.el.letterCharCount.textContent = `${preset.sampleLetter.length} / 2000`;
-      }
-      const custom = this.selectedTimelineWishes.filter(wish => !previous.wishes.includes(wish));
-      this.selectedTimelineWishes = [...new Set([...custom, ...preset.wishes.slice(0, 3)])].slice(0, MAX_TIMELINE_WISHES);
-    } else if (silent && this.selectedTimelineWishes.length === 0) {
-      this.selectedTimelineWishes = preset.wishes.slice(0, 3);
-    }
-
-    this.renderPresetWishesList();
-    this.renderSelectedWishesList();
+  startNewDedication() {
+    this.cb.onGoHome();
+    this.creator.resetCreatorForm();
+    this.toggleDrawer('customize');
   }
 
-  renderPresetWishesList() {
-    const list = this.showGeneralWishes
-      ? GENERAL_WISHES
-      : (RELATIONSHIP_PRESETS[this.selectedRelationship]?.wishes || GENERAL_WISHES);
-    this.el.presetWishesList.innerHTML = '';
-    list.forEach((text) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      const isSelected = this.selectedTimelineWishes.includes(text);
-      btn.className = `wish-preset-btn${isSelected ? ' selected' : ''}`;
-      btn.textContent = `${isSelected ? '✓ ' : '+ '}${text}`;
-      btn.addEventListener('click', () => this.toggleTimelineWish(text));
-      this.el.presetWishesList.appendChild(btn);
-    });
-  }
-
-  toggleTimelineWish(text) {
-    const idx = this.selectedTimelineWishes.indexOf(text);
-    if (idx >= 0) {
-      this.selectedTimelineWishes.splice(idx, 1);
-    } else {
-      if (this.selectedTimelineWishes.length >= MAX_TIMELINE_WISHES) {
-        this.showToast(`Máximo ${MAX_TIMELINE_WISHES} deseos`);
-        return;
-      }
-      this.selectedTimelineWishes.push(text);
-    }
-    this.renderPresetWishesList();
-    this.renderSelectedWishesList();
-  }
-
-  addCustomTimelineWish() {
-    const val = this.el.inputCustomWish.value.trim().slice(0, 140);
-    if (!val) return;
-    if (this.selectedTimelineWishes.length >= MAX_TIMELINE_WISHES) {
-      this.showToast(`Máximo ${MAX_TIMELINE_WISHES} deseos`);
-      return;
-    }
-    if (!this.selectedTimelineWishes.includes(val)) {
-      this.selectedTimelineWishes.push(val);
-    }
-    this.el.inputCustomWish.value = '';
-    this.renderPresetWishesList();
-    this.renderSelectedWishesList();
-  }
-
-  renderSelectedWishesList() {
-    this.el.selectedWishesCount.textContent = String(this.selectedTimelineWishes.length);
-    this.el.selectedWishesList.innerHTML = '';
-    this.selectedTimelineWishes.forEach((text, i) => {
-      const pill = document.createElement('span');
-      pill.className = 'sel-wish-pill';
-      const label = document.createElement('span');
-      label.textContent = text;
-      const rm = document.createElement('button');
-      rm.type = 'button';
-      rm.setAttribute('aria-label', `Quitar deseo: ${text}`);
-      rm.textContent = '×';
-      rm.addEventListener('click', () => {
-        this.selectedTimelineWishes.splice(i, 1);
-        this.renderPresetWishesList();
-        this.renderSelectedWishesList();
-      });
-      pill.append(label, rm);
-      this.el.selectedWishesList.appendChild(pill);
-    });
-  }
-
-  updateSlugPreview() {
-    const base = this.el.inputSlug.value.trim() || (this.el.inputTo.value.trim() ? `para-${this.el.inputTo.value.trim()}` : 'para-ti');
-    const finalSlug = composeUniqueSlug(base, this.currentHash);
-    this.el.slugPreviewFull.textContent = `${window.location.host}/#/${finalSlug}`;
-    return finalSlug;
-  }
-
-  setUnlockChoice(openNow) {
-    this.unlockNowChoice = Boolean(openNow);
-    this.el.unlockNow.setAttribute('aria-checked', String(this.unlockNowChoice));
-    this.el.unlockMidnight.setAttribute('aria-checked', String(!this.unlockNowChoice));
-  }
-
-  showCreatorStep(step) {
-    this.creatorStep = step;
-    const { creatorSteps, creatorTitle, btnPrevious, btnSaveDedication, stepLabel, stepTrack } = this.el;
-    const done = step === creatorSteps.length;
-    this.el.btnCustomize.querySelector('span').textContent = done ? 'Mi dedicatoria' : 'Crear dedicatoria';
-    this.el.dedicationForm.hidden = done;
-    this.el.dedicationResult.hidden = !done;
-    this.el.creatorActions.hidden = done;
-    stepLabel.hidden = done;
-    stepTrack.hidden = done;
-    creatorTitle.textContent = done ? 'Tu dedicatoria está lista' : creatorSteps[step].dataset.title;
-    if (!done) {
-      stepLabel.textContent = `Paso ${step + 1} de ${creatorSteps.length}`;
-      creatorSteps.forEach((section, index) => { section.hidden = index !== step; });
-      Array.from(stepTrack.children).forEach((bar, index) => bar.classList.toggle('filled', index <= step));
-      btnPrevious.hidden = step === 0;
-      btnSaveDedication.textContent = step === creatorSteps.length - 1 ? 'Crear dedicatoria' : 'Continuar';
-    }
-    this.el.drawerCustomize.querySelector('.drawer-content').scrollTop = 0;
-    if (this.activeDrawer === 'customize') creatorTitle.focus({ preventScroll: true });
-  }
-
-  advanceCreator() {
-    if (this.el.btnSaveDedication.disabled || this.el.dedicationForm.hidden) return;
-    const step = this.el.creatorSteps[this.creatorStep];
-    const missing = Array.from(step.querySelectorAll('[required]')).find(field => !field.value.trim());
-    if (missing) {
-      missing.focus();
-      missing.setCustomValidity('Completa este campo para continuar.');
-      missing.reportValidity();
-      missing.setCustomValidity('');
-      return;
-    }
-    if (this.creatorStep === 1 && this.el.inputCustomWish.value.trim()) {
-      this.addCustomTimelineWish();
-      if (this.el.inputCustomWish.value.trim()) return;
-    }
-    if (this.creatorStep < this.el.creatorSteps.length - 1) {
-      this.showCreatorStep(this.creatorStep + 1);
-      return;
-    }
-    this.handleCreateDedication();
-  }
-
-  async handleCreateDedication() {
-    const recipient = this.el.inputTo.value.trim();
-    const sender = this.el.inputFrom.value.trim();
-    const letter = this.el.inputLetter.value.trim();
-    const preset = RELATIONSHIP_PRESETS[this.selectedRelationship] || RELATIONSHIP_PRESETS.novios;
-    const finalSlug = this.updateSlugPreview();
-    const draft = this.draft;
-    this.el.btnSaveDedication.disabled = true;
-    this.el.btnPrevious.disabled = true;
-    this.el.dedicationForm.inert = true;
-    this.el.btnSaveDedication.textContent = 'Guardando...';
-
-    try {
-      const created = await createDedication({
-        slug: finalSlug,
-        slugBase: this.el.inputSlug.value.trim() || `para-${recipient}`,
-        hash: this.currentHash,
-        recipient_name: recipient,
-        sender_name: sender,
-        relationship: preset.id,
-        pre_greeting: preset.defaultPreGreeting,
-        headline: preset.defaultHeadline,
-        letter_body: letter,
-        wishes: this.selectedTimelineWishes,
-        theme: this.state.theme,
-        horizon: this.state.horizon,
-        open_now: this.unlockNowChoice,
-      });
-
-      if (draft !== this.draft) return;
-      this.lastCreated = created;
-      this.lastCreatedUrl = buildDedicationUrl(created.slug);
-      this.el.resultUrl.textContent = this.lastCreatedUrl;
-      this.el.btnResultWa.href = buildDedicationWhatsAppUrl(created);
-      this.el.btnResultPre.href = `#/${encodeURIComponent(created.slug)}?vista=anticipada`;
-      this.el.btnResultOpen.href = `#/${encodeURIComponent(created.slug)}?vista=2027`;
-      this.el.resultRecipient.textContent = `Para ${created.recipient_name}`;
-      const newYear = Date.now() >= Date.parse(PERU_2027_ISO);
-      this.el.resultTiming.textContent = created.open_now || newYear
-        ? 'Ya se puede abrir.'
-        : 'Se abre el 1 de enero a medianoche, hora de Lima.';
-      this.el.btnResultPre.hidden = newYear;
-      this.showCreatorStep(this.el.creatorSteps.length);
-      this.cb.onQuickSalvo();
-    } catch (err) {
-      this.showToast(err && err.message ? err.message : 'Error al guardar');
-    } finally {
-      this.el.dedicationForm.inert = false;
-      this.el.btnPrevious.disabled = false;
-      this.el.btnSaveDedication.disabled = false;
-      if (draft === this.draft) this.el.btnSaveDedication.textContent = 'Crear dedicatoria';
-    }
-  }
-
-  resetCreatorForm() {
-    this.showCreatorStep(0);
-    this.el.dedicationForm.querySelectorAll('details').forEach(details => { details.open = false; });
-    this.currentHash = generateShortHash(6);
-    this.draft = {};
-    this.el.dedicationForm.reset();
-    this.lastCreated = null;
-    this.lastCreatedUrl = '';
-    this.el.resultUrl.textContent = '';
-    this.el.btnResultWa.removeAttribute('href');
-    this.el.btnResultPre.removeAttribute('href');
-    this.el.btnResultOpen.removeAttribute('href');
-    this.selectedTimelineWishes = [];
-    this.setUnlockChoice(true);
-    this.selectRelationship('novios', true);
-    this.cb.onSelectTheme('electric');
-    this.cb.onSelectHorizon('citadel');
-    this.syncFromState();
-    this.el.letterCharCount.textContent = '0 / 2000';
-    this.updateSlugPreview();
-  }
-
-  /* ==================== FULL-PAGE VERTICAL STORY LANDING ==================== */
-  exitStoryMode() {
-    clearTimeout(this.letterDelay);
-    clearTimeout(this.signatureDelay);
-    cancelAnimationFrame(this.ribbonRaf);
-    cancelAnimationFrame(this.typeTimer);
-    this.typeTimer = null;
-    this.storyObservers.forEach((o) => o.disconnect());
-    this.storyObservers = [];
-    if (this.ribbonResizeHandler) {
-      window.removeEventListener('resize', this.ribbonResizeHandler);
-      this.ribbonResizeHandler = null;
-    }
-    this.el.storyLanding.hidden = true;
-    document.body.classList.remove('story-mode');
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }
-
-  scrollToGreeting() {
-    if (this.el.storyLanding.hidden) return false;
-    window.scrollTo({ top: 0 });
-    this.el.storyHeadline.focus({ preventScroll: true });
-    return true;
-  }
+  /* ==================== Sub-controller Forwarding ==================== */
+  resetCreatorForm() { this.creator.resetCreatorForm(); }
+  showStoryLanding(dedication, opts) { this.story.showStoryLanding(dedication, opts); }
+  exitStoryMode() { this.story.exitStoryMode(); }
+  scrollToGreeting() { return this.story.scrollToGreeting(); }
+  startRehearse10s() { this.clock.startRehearse10s(); }
+  cancelRehearsal() { this.clock.cancelRehearsal(); }
+  cancelUnlock() { this.clock.cancelUnlock(); }
+  updateCountdown() { this.clock.updateCountdown(); }
 
   focusLockedGreeting() {
     this.el.btnIgnitePre.focus({ preventScroll: true });
   }
 
-  showStoryLanding(dedication, { showCountdown = false } = {}) {
-    this.activeDedication = dedication;
-    this.serverOffset = dedication.server_now ? Date.parse(dedication.server_now) - Date.now() : 0;
-    this.storyShowCountdown = Boolean(showCountdown);
-    this.hideAllOverlays();
-    this.exitStoryMode();
-    this.setNeonViewClass(false);
-
-    document.body.classList.add('story-mode');
-    this.el.storyLanding.hidden = false;
-
-    this.el.storyHeadline.textContent = showCountdown
-      ? (dedication.pre_greeting || 'Feliz Año Nuevo anticipado')
-      : (dedication.headline || 'Feliz Año Nuevo 2027');
-    this.el.storyRecipient.textContent = dedication.recipient_name;
-    this.el.storyCountdownWrap.hidden = !showCountdown;
-
-    // Reset envelope & handwriting state
-    this.el.storyEnvelopeSvg.classList.remove('is-open');
-    this.el.storySalutation.textContent = `Para ${dedication.recipient_name},`;
-    this.el.storySalutation.classList.remove('visible');
-    this.fullLetterText = dedication.letter_body || '';
-    this.el.storyTypewriter.textContent = '';
-    this.el.typewriterCursor.classList.remove('done');
-    this.el.btnSkipTyping.hidden = false;
-    this.el.storySignature.textContent = `— ${dedication.sender_name}`;
-    this.el.storySignatureWrap.classList.remove('visible', 'is-sparked');
-    this.el.landHeartsCount.textContent = String(dedication.hearts || 0);
-    this.el.btnSendHeart.classList.toggle('is-sent', this.heartSentForSlug.has(dedication.slug));
-
-    // Render alternating wishes timeline
-    const wishes = Array.isArray(dedication.wishes) ? dedication.wishes.filter(Boolean) : [];
-    if (wishes.length > 0) {
-      this.el.storyWishesSection.hidden = false;
-      this.el.wishesTimeline.innerHTML = '';
-      wishes.forEach((text, idx) => {
-        const li = document.createElement('li');
-        li.className = `wish-node ${idx % 2 === 0 ? 'is-left' : 'is-right'}`;
-        const dot = document.createElement('span');
-        dot.className = 'wish-node-dot';
-        dot.setAttribute('aria-hidden', 'true');
-        const p = document.createElement('p');
-        p.className = 'wish-node-text';
-        p.textContent = text;
-        li.append(dot, p);
-        this.el.wishesTimeline.appendChild(li);
-      });
-    } else {
-      this.el.storyWishesSection.hidden = true;
-    }
-
-    this.updateCountdown();
-    this.setupStoryObservers(wishes.length > 0);
-  }
-
-  setupStoryObservers(hasWishes) {
-    let letterStarted = false;
-
-    const envObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting && !letterStarted && !this.el.btnSkipTyping.hidden) {
-            letterStarted = true;
-            this.el.storyEnvelopeSvg.classList.add('is-open');
-            this.letterDelay = setTimeout(() => {
-              this.el.storySalutation.classList.add('visible');
-              this.startCursiveTypewriter(this.fullLetterText);
-            }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 950);
-            envObserver.disconnect();
-          }
-        });
-      },
-      { threshold: 0.25 }
-    );
-    envObserver.observe(this.el.storyLetterSection);
-    this.storyObservers.push(envObserver);
-
-    if (hasWishes) {
-      const nodeObserver = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('visible');
-              nodeObserver.unobserve(entry.target);
-            }
-          });
-        },
-        { threshold: 0.18 }
-      );
-      this.el.wishesTimeline.querySelectorAll('.wish-node').forEach((n) => nodeObserver.observe(n));
-      this.storyObservers.push(nodeObserver);
-
-      // Compute & draw glowing S-curve ribbon connecting left/right nodes
-      this.ribbonRaf = requestAnimationFrame(() => this.drawTimelineRibbon(false));
-      const ribbonObserver = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              this.drawTimelineRibbon(true);
-              ribbonObserver.disconnect();
-            }
-          });
-        },
-        { threshold: 0.1 }
-      );
-      ribbonObserver.observe(this.el.storyWishesSection);
-      this.storyObservers.push(ribbonObserver);
-
-      this.ribbonResizeHandler = () => {
-        cancelAnimationFrame(this.ribbonRaf);
-        this.ribbonRaf = requestAnimationFrame(() => this.drawTimelineRibbon(true));
-      };
-      window.addEventListener('resize', this.ribbonResizeHandler);
-    }
-  }
-
-  startCursiveTypewriter(text) {
-    cancelAnimationFrame(this.typeTimer);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !text) {
-      this.finishTypingNow();
-      return;
-    }
-    this.el.btnSkipTyping.hidden = false;
-    this.el.typewriterCursor.classList.remove('done');
-    const duration = Math.min(9000, Math.max(2400, text.length * 42));
-    const start = performance.now();
-    const letters = Array.from(text);
-    let shown = 0;
-    const type = (now) => {
-      const count = Math.floor((now - start) * letters.length / duration);
-      if (count >= letters.length) return this.finishTypingNow();
-      if (count > shown) {
-        this.el.storyTypewriter.append(letters.slice(shown, count).join(''));
-        shown = count;
-      }
-      this.typeTimer = requestAnimationFrame(type);
-    };
-    this.typeTimer = requestAnimationFrame(type);
-  }
-
-  finishTypingNow() {
-    clearTimeout(this.letterDelay);
-    this.el.storyEnvelopeSvg.classList.add('is-open');
-    this.el.storySalutation.classList.add('visible');
-    cancelAnimationFrame(this.typeTimer);
-    this.typeTimer = null;
-    this.el.storyTypewriter.textContent = this.fullLetterText;
-    this.el.typewriterCursor.classList.add('done');
-    this.el.btnSkipTyping.hidden = true;
-
-    // Reveal signature + spark burst flare + real canvas sparks!
-    if (!this.el.storySignatureWrap.classList.contains('visible')) {
-      this.el.storySignatureWrap.classList.add('visible');
-      this.signatureDelay = setTimeout(() => {
-        this.el.storySignatureWrap.classList.add('is-sparked');
-        const rect = this.el.signatureSpark.getBoundingClientRect();
-        this.cb.onSignatureSpark(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      }, 360);
-    }
-  }
-
-  drawTimelineRibbon(animateDraw = true) {
-    const wrap = this.el.wishesTimelineWrap;
-    const svg = this.el.timelineRibbonSvg;
-    if (getComputedStyle(svg).display === 'none') return;
-    const nodes = Array.from(this.el.wishesTimeline.querySelectorAll('.wish-node'));
-    if (nodes.length < 2) {
-      this.el.ribbonGlowPath.setAttribute('d', '');
-      this.el.ribbonCorePath.setAttribute('d', '');
-      return;
-    }
-
-    const wrapRect = wrap.getBoundingClientRect();
-    const w = Math.max(1, Math.round(wrapRect.width));
-    const h = Math.max(1, Math.round(wrapRect.height));
-    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-
-    const pts = nodes.map((node, i) => {
-      const r = node.getBoundingClientRect();
-      const y = r.top - wrapRect.top + r.height / 2;
-      const x = i % 2 === 0 ? r.right - wrapRect.left : r.left - wrapRect.left;
-      return { x, y };
-    });
-
-    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-    for (let i = 1; i < pts.length; i++) {
-      const prev = pts[i - 1];
-      const curr = pts[i];
-      const midY = (prev.y + curr.y) / 2;
-      d += ` C ${prev.x.toFixed(1)} ${midY.toFixed(1)}, ${curr.x.toFixed(1)} ${midY.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
-    }
-
-    this.el.ribbonGlowPath.setAttribute('d', d);
-    this.el.ribbonCorePath.setAttribute('d', d);
-
-    const len = this.el.ribbonCorePath.getTotalLength();
-    this.el.ribbonCorePath.style.strokeDasharray = `${len}`;
-    if (animateDraw) {
-      requestAnimationFrame(() => {
-        this.el.ribbonCorePath.style.strokeDashoffset = '0';
-      });
-    } else {
-      this.el.ribbonCorePath.style.strokeDashoffset = `${len}`;
-    }
-  }
-
-  async handleSendHeart() {
-    if (!this.activeDedication) return;
-    const slug = this.activeDedication.slug;
-    if (this.heartSentForSlug.has(slug)) {
-      this.cb.onQuickShape('heart');
-      return;
-    }
-    this.heartSentForSlug.add(slug);
-    this.el.btnSendHeart.classList.add('is-sent');
-    this.cb.onQuickShape('heart');
-    try {
-      const updated = await sendDedicationHeart(slug);
-      if (this.activeDedication?.slug !== slug) return;
-      this.activeDedication.hearts = updated;
-      this.el.landHeartsCount.textContent = String(updated);
-    } catch (_) {
-      this.heartSentForSlug.delete(slug);
-      if (this.activeDedication?.slug !== slug) return;
-      this.el.btnSendHeart.classList.remove('is-sent');
-      this.showToast('No se pudo enviar el corazón');
-    }
-  }
-
   /* ==================== Standard View Switchers ==================== */
   hideAllOverlays() {
+    this.retryAction = null;
     this.el.wishEnvelope.hidden = true;
     this.el.notFoundCard.hidden = true;
     this.el.wishAnswers.hidden = true;
@@ -956,19 +286,21 @@ export class UIController {
 
   showHomeHero() {
     this.activeDedication = null;
+    this.clock.cancelUnlock();
     this.exitStoryMode();
     this.hideAllOverlays();
     this.el.neonRecipient.hidden = true;
     this.el.dedicationPreCta.hidden = true;
     this.el.neonBanner.textContent = 'Happy New Year';
     this.setNeonViewClass(true);
-    this.updateCountdown();
+    this.clock.updateCountdown();
   }
 
   showLockedDedication(dedication) {
     this.activeDedication = dedication;
-    this.serverOffset = Date.parse(dedication.server_now) - Date.now();
-    this.nextUnlockCheck = 0;
+    this.clock.cancelUnlock();
+    this.clock.serverOffset = dedication.server_now ? Date.parse(dedication.server_now) - Date.now() : 0;
+    this.clock.nextUnlockCheck = 0;
     this.exitStoryMode();
     this.hideAllOverlays();
     this.el.neonRecipient.textContent = `Para ${dedication.recipient_name}`;
@@ -977,19 +309,40 @@ export class UIController {
     this.el.dedicationPreMeta.textContent = `Espera al 1 de enero para ver la sorpresa de ${dedication.sender_name}`;
     this.el.dedicationPreCta.hidden = false;
     this.setNeonViewClass(true);
-    this.tickCountdown();
+    this.clock.tickCountdown();
   }
 
   showNotFound(slug) {
     this.activeDedication = null;
+    this.clock.cancelUnlock();
     this.exitStoryMode();
     this.hideAllOverlays();
     this.setNeonViewClass(false);
+    this.el.nfTitle.textContent = 'Esta dedicatoria no existe';
     this.el.nfSlug.textContent = `/#/${slug}`;
+    this.el.btnNfRetry.hidden = true;
+    this.el.btnNfCreate.hidden = false;
+    this.el.btnNfHome.hidden = false;
+    this.el.notFoundCard.hidden = false;
+  }
+
+  showLoadError(slug, onRetry) {
+    this.activeDedication = null;
+    this.clock.cancelUnlock();
+    this.exitStoryMode();
+    this.hideAllOverlays();
+    this.retryAction = typeof onRetry === 'function' ? onRetry : null;
+    this.setNeonViewClass(false);
+    this.el.nfTitle.textContent = 'No se pudo cargar la dedicatoria';
+    this.el.nfSlug.textContent = `/#/${slug}`;
+    this.el.btnNfRetry.hidden = false;
+    this.el.btnNfCreate.hidden = true;
+    this.el.btnNfHome.hidden = false;
     this.el.notFoundCard.hidden = false;
   }
 
   showEnvelope({ from, to, year, buttonLabel = 'Encender la mecha' }) {
+    this.clock.cancelUnlock();
     this.exitStoryMode();
     this.hideAllOverlays();
     this.el.envWho.textContent = from ? `${from} te dejó una dedicatoria` : 'Tienes una dedicatoria';
@@ -1029,16 +382,11 @@ export class UIController {
     this.el.codeWishCol.textContent = JSON.stringify(pal.wish.toLowerCase());
     this.el.codeYearCol.textContent = JSON.stringify(pal.year.toLowerCase());
 
-    this.el.paletteGrid.querySelectorAll('.palette-card').forEach((c) => {
-      c.setAttribute('aria-checked', String(c.dataset.paletteId === this.state.theme));
-    });
-    this.el.horizonGrid.querySelectorAll('.horizon-card').forEach((c) => {
-      c.setAttribute('aria-checked', String(c.dataset.horizonId === this.state.horizon));
-    });
+    this.creator.syncThemeAndHorizon(this.state.theme, this.state.horizon);
   }
 
   isAuthorPreview() {
-    return Boolean(this.lastCreated && this.activeDedication === this.lastCreated);
+    return Boolean(this.creator.lastCreated && this.activeDedication === this.creator.lastCreated);
   }
 
   setNeonViewClass(enabled) {
@@ -1050,6 +398,7 @@ export class UIController {
     this.el.btnCustomize.hidden = !home;
   }
 
+  /* ==================== Drawers, Code Panel & Zen ==================== */
   toggleDrawer(name) {
     if (this.activeDrawer === name) {
       this.closeAllDrawers();
@@ -1075,19 +424,19 @@ export class UIController {
         }
       }
       if (name === 'customize') {
-        this.el.creatorTitle.focus({ preventScroll: true });
+        this.creator.focusTitle();
       } else {
         entry[0].querySelector('.drawer-close').focus();
       }
       entry[1].setAttribute('aria-expanded', 'true');
       if (name === 'world') {
         this.el.cdPill.setAttribute('aria-expanded', 'true');
-        this.renderWorldList();
+        this.clock.renderWorldList();
       }
     }
   }
 
-  closeAllDrawers() {
+  closeAllDrawers({ restoreFocus = true } = {}) {
     if (!this.activeDrawer) return;
     this.activeDrawer = null;
     for (const child of document.body.children) child.inert = false;
@@ -1101,7 +450,8 @@ export class UIController {
     this.el.btnWishes.setAttribute('aria-expanded', 'false');
     this.el.btnWorld.setAttribute('aria-expanded', 'false');
     this.el.cdPill.setAttribute('aria-expanded', 'false');
-    this.returnFocus?.focus({ preventScroll: true });
+    if (restoreFocus) this.returnFocus?.focus({ preventScroll: true });
+    this.returnFocus = null;
   }
 
   toggleCodePanel(force) {
@@ -1153,6 +503,7 @@ export class UIController {
     });
   }
 
+  /* ==================== Toast, Clipboard & Postcard ==================== */
   showWishPopover(lantern) {
     const pad = 16;
     const popW = Math.min(280, window.innerWidth - pad * 2);
@@ -1181,7 +532,8 @@ export class UIController {
     } catch (_) {
       const ta = document.createElement('textarea');
       ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      this.el.dedicationResult.appendChild(ta);
+      const host = this.el.drawerCustomize.hidden ? document.body : this.el.drawerCustomize;
+      host.appendChild(ta);
       ta.select();
       const copied = document.execCommand('copy');
       ta.remove();
@@ -1249,185 +601,5 @@ export class UIController {
       li.append(body, del);
       this.el.wishList.appendChild(li);
     });
-  }
-
-  /* ==================== Live Countdown & Rehearsal ==================== */
-  startRehearse10s() {
-    if (this.activeDedication) {
-      this.showToast('El ensayo está disponible en Inicio');
-      return;
-    }
-    this.exitStoryMode();
-    this.closeAllDrawers();
-    this.hideAllOverlays();
-    this.rehearseTargetMs = Date.now() + 10000;
-    this.rehearseLastSec = null;
-    document.body.classList.add('rehearsing');
-    this.cb.onStartRehearsal();
-    this.tickCountdown();
-  }
-
-  cancelRehearsal() {
-    this.rehearseTargetMs = null;
-    this.rehearseLastSec = null;
-    document.body.classList.remove('rehearsing');
-  }
-
-  getTargetMidnightMs(timeZone) {
-    const probe = new Date(Date.UTC(2027, 0, 1, 0, 0, 0));
-    const fmt = new Intl.DateTimeFormat('en-US', {
-      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-    });
-    const parts = Object.fromEntries(fmt.formatToParts(probe).map((p) => [p.type, p.value]));
-    const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
-    return probe.getTime() - (asUtc - probe.getTime());
-  }
-
-  formatCompact(ms) {
-    if (ms <= 0) return '2027';
-    const total = Math.ceil(ms / 1000);
-    const d = Math.floor(total / 86400);
-    const h = Math.floor((total % 86400) / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    const s = total % 60;
-    const p = (n) => String(n).padStart(2, '0');
-    return d > 0 ? `${p(d)}d ${p(h)}:${p(m)}:${p(s)}` : `${p(h)}:${p(m)}:${p(s)}`;
-  }
-
-  formatNeon(ms) {
-    if (ms <= 0) return '2027';
-    const total = Math.ceil(ms / 1000);
-    const d = Math.floor(total / 86400);
-    const h = Math.floor((total % 86400) / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    const s = total % 60;
-    const p = (n) => String(n).padStart(2, '0');
-    return d > 0 ? `${d}d ${p(h)}h ${p(m)}m ${p(s)}s` : `${p(h)}h ${p(m)}m ${p(s)}s`;
-  }
-
-  updateCountdown() {
-    if (this.activeDrawer === 'world') this.renderWorldList();
-    const city = WORLD_CITIES.find((c) => c.id === this.state.cityId) || WORLD_CITIES[4];
-
-    if (this.rehearseTargetMs) {
-      const leftSec = Math.ceil((this.rehearseTargetMs - Date.now()) / 1000);
-      if (leftSec !== this.rehearseLastSec) {
-        this.rehearseLastSec = leftSec;
-        if (leftSec > 0 && leftSec <= 10) {
-          this.el.cdDigits.textContent = `00:00:${String(leftSec).padStart(2, '0')}`;
-          this.cb.onCountdownSecond(leftSec);
-        } else if (leftSec <= 0) {
-          this.rehearseTargetMs = null;
-          document.body.classList.remove('rehearsing');
-          this.cb.onMidnightFinale(true);
-        }
-      }
-      return;
-    }
-
-    const diffCity = this.midnights.get(city.id) - Date.now();
-    const diffPeru = Date.parse(PERU_2027_ISO) - Date.now() - (this.serverOffset || 0);
-
-    // Update Story countdown if in anticipated mode
-    if (this.activeDedication && document.body.classList.contains('story-mode') && this.storyShowCountdown) {
-      if (diffPeru <= 0) {
-        this.el.storyCountdownWrap.hidden = true;
-        this.el.storyHeadline.textContent = this.activeDedication.headline || 'Feliz Año Nuevo 2027';
-        this.storyShowCountdown = false;
-      } else {
-        this.el.storyTimer.textContent = this.formatNeon(diffPeru);
-      }
-      return;
-    }
-
-    if (this.activeDedication?.locked) {
-      const now = Date.now();
-      const remaining = Date.parse(this.activeDedication.unlock_at) - now - this.serverOffset;
-      this.el.neonTimer.classList.remove('is-live');
-      this.el.neonTimer.textContent = remaining > 0 ? this.formatNeon(remaining) : 'Abriendo…';
-      if (remaining <= 0 && now >= this.nextUnlockCheck) {
-        this.nextUnlockCheck = Infinity;
-        this.cb.onUnlockDue(this.activeDedication);
-      }
-      return;
-    }
-
-    if (diffCity <= 0) {
-      this.el.cdPill.classList.add('is-live');
-      this.el.cdDigits.textContent = '2027';
-      this.el.neonTimer.classList.add('is-live');
-      this.el.neonTimer.textContent = '2027';
-      if (diffCity > -15000 && !this.lastLiveMidnightFired[city.id]) {
-        this.lastLiveMidnightFired[city.id] = true;
-        this.cb.onMidnightFinale(false);
-      }
-    } else {
-      this.el.cdPill.classList.remove('is-live');
-      this.el.neonTimer.classList.remove('is-live');
-      this.el.cdDigits.textContent = this.formatCompact(diffCity);
-      this.el.neonTimer.textContent = this.formatNeon(diffCity);
-    }
-
-  }
-
-  buildWorldList() {
-    this.worldRows = WORLD_CITIES.map((city) => {
-      const li = document.createElement('li');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'world-item';
-      btn.addEventListener('click', () => {
-        this.cb.onSelectCity(city.id);
-        this.state = this.cb.getState();
-        this.syncFromState();
-        this.updateCountdown();
-      });
-      const info = document.createElement('div');
-      info.className = 'world-city-info';
-      const name = document.createElement('span'); name.className = 'world-city-name'; name.textContent = city.name;
-      const tz = document.createElement('span'); tz.className = 'world-city-tz'; tz.textContent = city.tz.replace('_', ' ');
-      info.append(name, tz);
-      const status = document.createElement('span');
-      status.className = 'world-city-status';
-      btn.append(info, status);
-      li.appendChild(btn);
-      this.el.worldList.appendChild(li);
-      return { city, btn, status };
-    });
-  }
-
-  renderWorldList() {
-    const now = Date.now();
-    let arrivedCount = 0;
-    this.worldRows.forEach(({ city, btn, status }) => {
-      const diff = this.midnights.get(city.id) - now;
-      const arrived = diff <= 0;
-      if (arrived) arrivedCount++;
-      const selected = city.id === this.state.cityId;
-      btn.classList.toggle('is-selected', selected);
-      btn.setAttribute('aria-pressed', String(selected));
-      status.classList.toggle('is-arrived', arrived);
-      status.textContent = this.formatCompact(diff);
-    });
-    const pct = Math.round((arrivedCount / WORLD_CITIES.length) * 100);
-    this.el.worldProgressPct.textContent = `${pct}%`;
-    this.el.worldProgressFill.style.width = `${pct}%`;
-    this.el.worldProgressTrack.setAttribute('aria-valuenow', String(pct));
-  }
-
-  startCountdownLoop() {
-    const tick = () => {
-      clearTimeout(this.countdownTimer);
-      if (document.hidden) return;
-      this.updateCountdown();
-      // Align with the next displayed second, even after background throttling.
-      const offset = this.activeDedication?.locked ? this.serverOffset : 0;
-      const clock = this.rehearseTargetMs ? Date.now() - this.rehearseTargetMs : Date.now() + offset;
-      this.countdownTimer = setTimeout(tick, 1005 - ((clock % 1000 + 1000) % 1000));
-    };
-    this.tickCountdown = tick;
-    document.addEventListener('visibilitychange', tick);
-    tick();
   }
 }

@@ -5,6 +5,13 @@
  */
 
 export class WaterReflection {
+  constructor() {
+    this.vig = null;
+    this.vigCtx = null;
+    this.vigHorizonY = -1;
+    this.vigHeight = -1;
+  }
+
   draw(ctx, skyCanvas, bloomCanvas, width, height, horizonY, time, strips = 14, reducedMotion = false) {
     const waterH = height - horizonY;
     if (waterH <= 4 || !skyCanvas.width) return;
@@ -54,11 +61,22 @@ export class WaterReflection {
     // 3. Pure #000000 depth fade so lower water turns OLED pixels off
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
-    const vig = ctx.createLinearGradient(0, horizonY, 0, height);
-    vig.addColorStop(0, 'rgba(0,0,0,0.08)');
-    vig.addColorStop(0.58, 'rgba(0,0,0,0.52)');
-    vig.addColorStop(1, 'rgba(0,0,0,0.97)');
-    ctx.fillStyle = vig;
+    if (
+      !this.vig ||
+      this.vigCtx !== ctx ||
+      this.vigHorizonY !== horizonY ||
+      this.vigHeight !== height
+    ) {
+      const vig = ctx.createLinearGradient(0, horizonY, 0, height);
+      vig.addColorStop(0, 'rgba(0,0,0,0.08)');
+      vig.addColorStop(0.58, 'rgba(0,0,0,0.52)');
+      vig.addColorStop(1, 'rgba(0,0,0,0.97)');
+      this.vig = vig;
+      this.vigCtx = ctx;
+      this.vigHorizonY = horizonY;
+      this.vigHeight = height;
+    }
+    ctx.fillStyle = this.vig;
     ctx.fillRect(0, horizonY, width, waterH);
 
     ctx.restore();

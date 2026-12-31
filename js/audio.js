@@ -78,10 +78,6 @@ export class SoundEngine {
     return this.enabled;
   }
 
-  isEnabled() {
-    return this.enabled;
-  }
-
   chain(panNorm = 0.5, gainVal = 1) {
     const g = this.ctx.createGain();
     g.gain.value = gainVal;

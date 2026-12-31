@@ -2,6 +2,7 @@
 import json
 import mimetypes
 import os
+import re
 import unittest
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -17,7 +18,7 @@ class BrowserTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.playwright = sync_playwright().start()
-        cls.browser = cls.playwright.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+        cls.browser = cls.playwright.chromium.launch(executable_path=os.getenv("CHROMIUM") or None)
 
     @classmethod
     def tearDownClass(cls):
@@ -38,6 +39,9 @@ class BrowserTests(unittest.TestCase):
         self.server_time = "2026-12-30T17:00:00Z"
         self.fail_once = False
         self.created = []
+        self.create_attempts = []
+        self.create_responses = []
+        self.heart_responses = []
         self.wishes = ["Paz"]
         self.headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*",
                         "Access-Control-Allow-Methods": "POST, OPTIONS"}
@@ -58,9 +62,18 @@ class BrowserTests(unittest.TestCase):
             return route.fulfill(status=204, headers=self.headers)
         if url.path.endswith("/ny2027_create"):
             card = request.post_data_json["p_card"]
+            self.create_attempts.append(card)
+            if self.create_responses:
+                status, payload = self.create_responses.pop(0)
+                if status < 400:
+                    self.created.append(card)
+                return route.fulfill(status=status, json=payload, headers=self.headers)
             self.created.append(card)
             return route.fulfill(json={"slug": card["slug"]}, headers=self.headers)
         if url.path.endswith("/ny2027_add_heart"):
+            if self.heart_responses:
+                status, payload = self.heart_responses.pop(0)
+                return route.fulfill(status=status, json=payload, headers=self.headers)
             return route.fulfill(json=3, headers=self.headers)
         self.assertEqual(url.path, "/rest/v1/rpc/ny2027_read")
         if self.fail_once:
@@ -389,6 +402,214 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator("#btn-skip-typing")).to_be_visible()
         expect(self.page.locator("#story-typewriter")).to_have_text("A" * 2000, timeout=13000)
         expect(self.page.locator("#btn-skip-typing")).to_be_hidden()
+
+    def test_create_collision_and_rate_limit(self):
+        page = self.page
+        self.visit()
+        page.click("#btn-customize")
+        page.fill("#input-to", "Ana")
+        page.fill("#input-from", "José")
+        page.click("#btn-save-dedication")
+        page.fill("#input-letter", "Querida Ana")
+        page.click("#btn-save-dedication")
+
+        # Rate-limit error (429) displays toast and re-enables the form.
+        self.create_responses = [(429, {"message": "rate limited"})]
+        page.click("#btn-save-dedication")
+        expect(page.locator("#toast")).to_contain_text("Espera unos minutos")
+        expect(page.locator("#dedication-form")).to_be_visible()
+        expect(page.locator("#btn-save-dedication")).to_be_enabled()
+        expect(page.locator("#btn-save-dedication")).to_have_text("Crear dedicatoria")
+        expect(page.locator("#btn-previous")).to_be_enabled()
+        self.assertFalse(page.locator("#dedication-form").evaluate("el => el.inert"))
+        self.assertEqual(len(self.created), 0)
+        self.assertEqual(len(self.create_attempts), 1)
+
+        # Slug collision (409 / 23505) automatically retries once with a fresh slug.
+        self.create_responses = [(409, {"code": "23505", "message": "duplicate key"})]
+        page.click("#btn-save-dedication")
+        expect(page.locator("#btn-result-copy")).to_be_visible()
+        self.assertEqual(len(self.create_attempts), 3)
+        collided_slug = self.create_attempts[1]["slug"]
+        retried_slug = self.create_attempts[2]["slug"]
+        self.assertNotEqual(collided_slug, retried_slug)
+        self.assertEqual(len(self.created), 1)
+        self.assertEqual(self.created[0]["slug"], retried_slug)
+        expect(page.locator("#result-url")).to_contain_text("#/" + retried_slug)
+
+    def test_heart_failure_and_retry(self):
+        page = self.page
+        self.heart_responses = [(500, {"message": "server error"}), (200, 13)]
+        self.visit("#/abierta")
+        page.click("#btn-read-letter")
+        page.click("#btn-skip-typing")
+        btn = page.locator("#btn-send-heart")
+        expect(page.locator("#land-hearts-count")).to_have_text("12")
+
+        with page.expect_response(lambda r: r.url.endswith("/rpc/ny2027_add_heart") and r.request.method == "POST") as resp:
+            btn.click()
+        self.assertEqual(resp.value.status, 500)
+        expect(page.locator("#toast")).to_contain_text("No se pudo enviar el corazón")
+        expect(btn).not_to_have_class(re.compile(r"\bis-sent\b"))
+        expect(page.locator("#land-hearts-count")).to_have_text("12")
+
+        with page.expect_response(lambda r: r.url.endswith("/rpc/ny2027_add_heart") and r.request.method == "POST") as resp:
+            btn.click()
+        self.assertEqual(resp.value.status, 200)
+        expect(btn).to_have_class(re.compile(r"\bis-sent\b"))
+        expect(page.locator("#land-hearts-count")).to_have_text("13")
+
+    def test_dedication_load_error_retry(self):
+        page = self.page
+        self.fail_once = True
+        self.visit("#/abierta")
+        expect(page.locator("#dedication-not-found")).to_be_visible()
+        expect(page.locator("#btn-nf-retry")).to_be_visible()
+        expect(page.locator("#btn-nf-create")).to_be_hidden()
+        expect(page.locator("#neon-hero")).to_be_hidden()
+        self.assertEqual(page.url, BASE + "#/abierta")
+
+        page.click("#btn-nf-retry")
+        expect(page.locator("#dedication-not-found")).to_be_hidden()
+        expect(page.locator("#story-landing")).to_be_visible()
+        expect(page.locator("#story-recipient")).to_have_text("Ana")
+        self.assertEqual(page.url, BASE + "#/abierta")
+
+    def test_real_midnight_on_open_story(self):
+        page = self.page
+        self.visit("#/abierta")
+        expect(page.locator("#story-countdown-wrap")).to_be_visible()
+        expect(page.locator("#story-headline")).to_have_text("Feliz Año Nuevo anticipado")
+
+        page.evaluate("now = Date.parse('2027-01-01T05:00:00Z')")
+        expect(page.locator("#story-countdown-wrap")).to_be_hidden()
+        expect(page.locator("#story-headline")).to_have_text("Feliz Año Nuevo 2027")
+
+        # Wait through another countdown tick after storyShowCountdown flips false
+        # to verify updateCountdown never falls through into onMidnightFinale.
+        page.evaluate("now += 1000")
+        page.wait_for_timeout(1200)
+        expect(page.locator("#story-landing")).to_be_visible()
+        expect(page.locator("#story-countdown-wrap")).to_be_hidden()
+        expect(page.locator("#story-headline")).to_have_text("Feliz Año Nuevo 2027")
+        expect(page.locator("#neon-hero")).to_be_hidden()
+        self.assertTrue(page.evaluate("document.body.classList.contains('story-mode')"))
+        self.assertFalse(page.locator("#countdown-pill").evaluate("el => el.classList.contains('is-live')"))
+
+    def test_real_midnight_on_home(self):
+        page = self.page
+        self.visit()
+        expect(page.locator("#neon-hero")).to_be_visible()
+        expect(page.locator("#neon-timer")).not_to_have_text("2027")
+
+        page.evaluate("now = Date.parse('2027-01-01T05:00:00Z')")
+        expect(page.locator("#neon-timer")).to_have_text("2027")
+        expect(page.locator("#neon-timer")).to_have_class(re.compile(r"\bis-live\b"))
+        expect(page.locator("#cd-digits")).to_have_text("2027")
+        expect(page.locator("#countdown-pill")).to_have_class(re.compile(r"\bis-live\b"))
+        expect(page.locator("#neon-hero")).to_be_hidden()
+
+    def test_midnight_unlock_closes_open_drawer(self):
+        page = self.page
+        self.visit("#/espera")
+        expect(page.locator("#btn-ignite-pre")).to_be_visible()
+        page.click("#btn-world")
+        expect(page.locator("#drawer-world")).to_be_visible()
+        self.assertTrue(page.locator("#story-landing").evaluate("el => el.inert"))
+
+        self.server_time = MIDNIGHT
+        page.evaluate("now = Date.parse('2027-01-01T05:00:01Z')")
+        expect(page.locator("#story-landing")).to_be_visible()
+        expect(page.locator("#drawer-world")).to_be_hidden()
+        expect(page.locator("#drawer-scrim")).to_be_hidden()
+        self.assertFalse(page.locator("#story-landing").evaluate("el => el.inert"))
+        expect(page.locator("#story-recipient")).to_have_text("Ana")
+        page.click("#btn-read-letter")
+
+    def test_desktop_wishes_ribbon_alignment(self):
+        self.page.close()
+        self.open_page(1366, 768, mobile=False)
+        page = self.page
+        self.wishes = ["Paz", "Viajar juntos", "Cumplir nuestras metas", "Celebrar cada logro"]
+        self.visit("#/abierta")
+        nodes = page.locator(".wish-node")
+        expect(nodes).to_have_count(4)
+        for i in range(4):
+            nodes.nth(i).scroll_into_view_if_needed()
+        expect(page.locator("#timeline-ribbon-svg")).to_be_visible()
+        page.wait_for_function("""() => {
+            const path = document.querySelector('#ribbon-core-path')?.getAttribute('d') || '';
+            const items = Array.from(document.querySelectorAll('.wish-node'));
+            return path.length > 0 && items.length === 4 && items.every(n => {
+                if (!n.classList.contains('visible')) return false;
+                const t = getComputedStyle(n).transform;
+                return t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)';
+            });
+        }""")
+        geometry = page.evaluate("""() => {
+            const svg = document.querySelector('#timeline-ribbon-svg');
+            const path = document.querySelector('#ribbon-core-path').getAttribute('d') || '';
+            const svgRect = svg.getBoundingClientRect();
+            const [, , vbW, vbH] = (svg.getAttribute('viewBox') || '0 0 1 1').split(/\\s+/).map(Number);
+            const scaleX = svgRect.width / vbW;
+            const scaleY = svgRect.height / vbH;
+            const pts = [];
+            const m = path.match(/M\\s*([-\\d.]+)\\s+([-\\d.]+)/);
+            if (m) pts.push({ x: Number(m[1]) * scaleX, y: Number(m[2]) * scaleY });
+            for (const c of path.matchAll(/C\\s*[-\\d.]+\\s+[-\\d.]+,\\s*[-\\d.]+\\s+[-\\d.]+,\\s*([-\\d.]+)\\s+([-\\d.]+)/g)) {
+                pts.push({ x: Number(c[1]) * scaleX, y: Number(c[2]) * scaleY });
+            }
+            const nodes = Array.from(document.querySelectorAll('.wish-node')).map((node, i) => {
+                const r = node.getBoundingClientRect();
+                return {
+                    y: r.top - svgRect.top + r.height / 2,
+                    x: (i % 2 === 0 ? r.right : r.left) - svgRect.left,
+                };
+            });
+            return { pts, nodes };
+        }""")
+        self.assertEqual(len(geometry["pts"]), 4)
+        for i, (pt, node) in enumerate(zip(geometry["pts"], geometry["nodes"])):
+            self.assertLessEqual(abs(pt["y"] - node["y"]), 2.0, f"node {i} y mismatch: {pt} vs {node}")
+            self.assertLessEqual(abs(pt["x"] - node["x"]), 2.0, f"node {i} x mismatch: {pt} vs {node}")
+
+    def test_desktop_locked_ignite_ticks_countdown(self):
+        self.page.close()
+        self.open_page(1366, 768, mobile=False)
+        page = self.page
+        self.visit("#/espera")
+        expect(page.locator("#btn-ignite-pre")).to_be_visible()
+        page.click("#btn-ignite-pre")
+        expect(page.locator("#countdown-pill")).to_be_visible()
+        digits = page.locator("#cd-digits")
+        expect(digits).not_to_have_text("--:--:--")
+        first = digits.text_content()
+        page.evaluate("now += 2000")
+        expect(digits).not_to_have_text(first)
+        second = digits.text_content()
+        self.assertNotEqual(second, "--:--:--")
+        page.evaluate("now += 2000")
+        expect(digits).not_to_have_text(second)
+        expect(page.locator("#countdown-pill")).to_be_visible()
+
+    def test_mobile_result_screen_canvas_pause(self):
+        page = self.page
+        self.visit()
+        page.evaluate("""() => {
+            const ctx = document.querySelector('#stage-canvas').getContext('2d');
+            const draw = ctx.drawImage.bind(ctx);
+            window.draws = 0;
+            ctx.drawImage = (...args) => { window.draws++; return draw(...args); };
+        }""")
+        page.wait_for_function("window.draws > 0")
+        page.click("#btn-customize")
+        self.create("Ana")
+        expect(page.locator("#btn-result-copy")).to_be_visible()
+        page.evaluate("window.draws = 0")
+        page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))))")
+        self.assertEqual(page.evaluate("window.draws"), 0)
+        page.keyboard.press("Escape")
+        page.wait_for_function("window.draws > 0")
 
 
 if __name__ == "__main__":

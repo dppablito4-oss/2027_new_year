@@ -33,6 +33,7 @@ GitHub Pages publica los archivos estáticos de `main` mediante `.github/workflo
 2. Publica el cliente que usa las funciones y confirma el despliegue en GitHub Actions.
 3. Aplica `ny2027_restrict_table` para retirar los permisos directos de lectura y escritura. Las pestañas con el cliente anterior necesitan recargar la página.
 4. Aplica `ny2027_allow_dedication_rpcs` si la base comparte el control de acceso de la beta de Fontex. Habilita las rutas POST de creación y lectura de dedicatorias a través del control existente.
+5. Aplica `ny2027_harden_quotas_and_beta_gate` para reiniciar cada cuota vencida de forma atómica sin bloquear a otros visitantes (limpiando cuotas vencidas en lotes acotados sin espera) y permitir explícitamente la ruta POST `rpc/ny2027_add_heart` junto a creación y lectura cuando exista el control de acceso de la beta de Fontex.
 
 Para comprobar las funciones y los permisos, ejecuta el archivo completo `tests/dedications.sql` en el SQL Editor. Crea una carta temporal y revierte la transacción al terminar.
 
@@ -42,5 +43,5 @@ El SQL Editor de Supabase permite ejecutar los archivos en ese orden en otra cop
 
 - Cada enlace `#/<slug>` da acceso a quien lo recibe. Antes de la fecha, el servidor publica los nombres, saludo previo, tema, horizonte y datos del reloj. Una vez abierta la carta, el enlace permite leer el contenido y los deseos. Comparte el enlace solo con sus destinatarios.
 - La vista previa del autor usa la última creación en memoria en la misma pestaña. Recargar la página vuelve a consultar la fecha de apertura del servidor. El ensayo de 10 segundos está disponible en Inicio.
-- La API limita la creación a 30 cartas por cada 10 minutos y los corazones a 5 por minuto y carta, por cuenta o dirección de red. Las redes compartidas pueden compartir cuota. El contador utiliza una huella del origen y elimina las cuotas vencidas en la siguiente escritura. Depende de las cabeceras del proxy de Supabase.
+- La API limita la creación a 30 cartas por cada 10 minutos y los corazones a 5 por minuto y carta, por cuenta o dirección de red. Las redes compartidas pueden compartir cuota. El contador utiliza una huella del origen, reinicia cada cuota vencida de forma atómica por visitante y purga registros vencidos en lotes pequeños sin bloquear escrituras concurrentes. Depende de las cabeceras del proxy de Supabase.
 - Las linternas se guardan en el navegador. Las cartas persisten en Supabase. Para retirar una carta, el administrador debe confirmar la solicitud del autor y localizar el registro por su enlace en el editor de tablas.

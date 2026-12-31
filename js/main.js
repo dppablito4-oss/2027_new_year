@@ -34,11 +34,7 @@ class NocturneApp {
     this.reflection = new WaterReflection();
 
     this.pyro.onSoundLaunch = (panNorm) => this.sound.playLaunch(panNorm);
-    this.pyro.onSoundBurst = (kind, panNorm, intensity) => {
-      this.sound.playBurst(kind, panNorm, intensity);
-      this.skyline.triggerFlash(intensity * 0.7);
-    };
-    this.pyro.onSoundChime = (intensity) => this.sound.playGlitterChime(intensity);
+    this.pyro.onSoundBurst = (kind, panNorm, intensity) => this.sound.playBurst(kind, panNorm, intensity);
 
     this.pointer = { x: 0, y: 0, active: false };
     this.parallaxTarget = 0;
@@ -49,7 +45,6 @@ class NocturneApp {
     this.chargeStart = 0;
     this.chargePos = { x: 0, y: 0 };
 
-    this.neonView = true;
     this.clockSpin = 0;
     this.codePhase = 'fireworks';
     this.pendingFuseAction = null;
@@ -147,7 +142,6 @@ class NocturneApp {
         this.pyro.launch(x, y, kind, kind === 'heart' ? C_RED : null, 0, null, 1.08);
       },
       onStartRehearsal: () => {
-        this.neonView = false;
         this.ui.setNeonViewClass(false);
         this.pyro.stopShow();
         this.pyro.clearWords();
@@ -166,6 +160,7 @@ class NocturneApp {
       onMidnightFinale: (isRehearsal) => {
         this.clockSpin = 0;
         this.codePhase = 'skywrite';
+        if (!isRehearsal) this.ui.setNeonViewClass(false);
         this.sound.playMidnightBell();
         this.pyro.clearWords();
         this.pyro.setAvoidCenter(false);
@@ -183,9 +178,10 @@ class NocturneApp {
           {
             loop: false,
             onEnd: () => {
+              this.pyro.setAvoidCenter(true);
               this.pyro.setLively(1.1);
               this.codePhase = 'fireworks';
-              if (isRehearsal) this.enterHome();
+              if (isRehearsal || !this.ui.activeDedication) this.enterHome();
             },
           }
         );
@@ -238,7 +234,6 @@ class NocturneApp {
   }
 
   enterHome() {
-    this.neonView = true;
     this.pendingFuseAction = null;
     this.pyro.stopShow();
     this.pyro.clearWords();
@@ -281,6 +276,7 @@ class NocturneApp {
     const route = parseRoute();
 
     this.ui.cancelRehearsal();
+    this.ui.cancelUnlock();
     this.ui.activeDedication = null;
     this.ui.exitStoryMode();
     this.ui.hideAllOverlays();
@@ -301,7 +297,6 @@ class NocturneApp {
     }
 
     if (route.type === 'legacy-wish') {
-      this.neonView = false;
       this.ui.setNeonViewClass(false);
       this.pyro.setLively(0.45);
       this.ui.showEnvelope({ from: route.from, to: route.to, year: route.year, buttonLabel: 'Encender la mecha' });
@@ -331,7 +326,6 @@ class NocturneApp {
 
         if (dedication.locked) {
           // Locked pre-New-Year state: neon countdown + "Espera al 1 de enero..."
-          this.neonView = true;
           this.pyro.setAvoidCenter(true);
           this.pyro.setLively(1.0);
           this.ui.showLockedDedication(dedication);
@@ -340,7 +334,6 @@ class NocturneApp {
           // Full-page vertical AMOLED story landing!
           // Show countdown ONLY if opened before Jan 1 (or forced anticipated preview)
           const showCountdown = preview ? route.forceAnticipated : !isAfterNewYear;
-          this.neonView = false;
           this.pyro.setAvoidCenter(true);
           this.pyro.setLively(1.05);
           this.codePhase = 'fireworks';
@@ -349,14 +342,12 @@ class NocturneApp {
         }
       } catch (_) {
         if (token !== this.routeToken) return;
-        this.ui.showToast('No se pudo cargar la dedicatoria');
-        this.enterHome();
+        this.ui.showLoadError(route.slug, () => this.handleRoute());
       }
     }
   }
 
   runWishShow(data, showAnswersOnEnd = false) {
-    this.neonView = false;
     this.ui.setNeonViewClass(false);
     this.ui.setAnswersVisible(false);
     this.pyro.stopShow();
@@ -498,7 +489,7 @@ class NocturneApp {
     this.lastFrame = now;
     // The opaque mobile form covers the sky. Keep the postcard and timed shows live.
     if (this.tier.isMobile && this.ui.activeDrawer === 'customize' &&
-        this.ui.creatorStep < 2 && this.codePhase === 'fireworks') {
+        this.ui.creatorStep !== 2 && this.codePhase === 'fireworks') {
       requestAnimationFrame((t) => this.loop(t));
       return;
     }
